@@ -8,6 +8,7 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import NotFound from "@/pages/not-found";
+import LandingPage from "@/pages/landing-page";
 import AuthPage from "@/pages/auth-page";
 import VerifyEmail from "@/pages/verify-email";
 import ForgotPassword from "@/pages/forgot-password";
@@ -81,7 +82,8 @@ function PublicRoutes() {
       <Route path="/verify-email" component={VerifyEmail} />
       <Route path="/forgot-password" component={ForgotPassword} />
       <Route path="/reset-password" component={ResetPassword} />
-      <Route><AuthPage /></Route>
+      <Route path="/auth" component={AuthPage} />
+      <Route path="/"><LandingPage /></Route>
     </Switch>
   );
 }
@@ -90,8 +92,8 @@ function AppContent() {
   const { user, isLoading } = useAuth();
   const [location] = useLocation();
 
-  const publicPaths = ["/verify-email", "/forgot-password", "/reset-password"];
-  const isPublicRoute = publicPaths.some(p => location.startsWith(p));
+  const publicPaths = ["/verify-email", "/forgot-password", "/reset-password", "/auth"];
+  const isPublicRoute = publicPaths.some(p => location === p || location.startsWith(p + "?") || location.startsWith(p + "/"));
 
   if (isLoading && !isPublicRoute) {
     return (
@@ -104,7 +106,11 @@ function AppContent() {
     );
   }
 
-  if (!user || isPublicRoute) {
+  if (isPublicRoute) {
+    return <PublicRoutes />;
+  }
+
+  if (!user) {
     return <PublicRoutes />;
   }
 

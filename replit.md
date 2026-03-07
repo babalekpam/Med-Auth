@@ -22,10 +22,12 @@ MedAuth helps medical practices manage prior authorization requests with payer i
 - `client/src/hooks/use-medical-codes.ts` - React hooks for medical code API queries
 - `client/src/lib/constants.ts` - Payer data, status colors
 - `client/src/components/app-sidebar.tsx` - Navigation sidebar (14 items + admin)
+- `client/src/pages/landing-page.tsx` - Public landing page (hero, features, testimonials, pricing, FAQ)
 - `client/src/pages/` - All page components
 
-## Pages (14 main tabs + admin)
-- `/` - Dashboard with stats and recent authorizations
+## Pages (landing + 14 main tabs + admin)
+- `/` - Landing page (non-authenticated) / Dashboard (authenticated)
+- `/auth` - Login/Register page with Google OAuth
 - `/submit` - New Auth (prior authorization submission form)
 - `/risk-analyzer` - Risk Analyzer (denial risk scoring by CPT/ICD/payer)
 - `/appeals` - Appeal Generator (auto-generate appeal letters for denied auths)
