@@ -51,6 +51,8 @@ export async function registerRoutes(
 ): Promise<Server> {
   const PgSession = connectPgSimple(session);
 
+  app.set("trust proxy", 1);
+
   app.use(
     session({
       store: new PgSession({
