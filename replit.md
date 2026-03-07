@@ -64,8 +64,8 @@ MedAuth helps medical practices manage prior authorization requests with payer i
 - Env vars: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
 
 ## Accounts
-- Platform superadmin: `info@track-med.com` / `TrackMed2025!` (role: superadmin)
-- Secondary superadmin: `abel@argilette.com` / via SUPER_ADMIN_PASSWORD env var (role: superadmin)
+- Platform superadmin: `info@track-med.com` / `TrackMed2025!` (role: superadmin — manages users and subscriptions)
+- User account: `abel@argilette.com` / via SUPER_ADMIN_PASSWORD env var (role: admin — regular practice user)
 - Demo user: `demo` / `demo123` (email verified)
 
 ## Database

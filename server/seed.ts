@@ -70,7 +70,7 @@ export async function seedDatabase() {
       firstName: "Abel",
       lastName: "Argilette",
       email: abelEmail,
-      role: "superadmin",
+      role: "admin",
       practiceName: "ARGILETTE LLC",
       practiceId: practice!.id,
       emailVerified: true,
