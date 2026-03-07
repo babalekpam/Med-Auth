@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { PAYER_DATA, CPT_CODES, ICD_CODES, STATUS_COLORS } from "@/lib/constants";
+import { PAYER_DATA, STATUS_COLORS } from "@/lib/constants";
 import type { Authorization } from "@shared/schema";
 import {
   FileText,
@@ -22,8 +22,6 @@ import { useToast } from "@/hooks/use-toast";
 
 function generateAppealLetter(auth: Authorization): string {
   const payerInfo = PAYER_DATA[auth.payer];
-  const cptInfo = CPT_CODES.find((c) => c.code === auth.cpt);
-  const icdInfo = ICD_CODES.find((c) => c.code === auth.icd);
   const today = format(new Date(), "MMMM d, yyyy");
   const submittedDate = format(new Date(auth.submitted), "MMMM d, yyyy");
 
@@ -41,8 +39,8 @@ Authorization ID: ${auth.authId}
 Patient: ${auth.patient}
 Date of Birth: ${auth.dob}
 Date of Service Request: ${submittedDate}
-Procedure: CPT ${auth.cpt} - ${cptInfo?.desc || auth.procedure}
-Diagnosis: ICD-10 ${auth.icd} - ${icdInfo?.desc || auth.dx}
+Procedure: CPT ${auth.cpt} - ${auth.procedure}
+Diagnosis: ICD-10 ${auth.icd} - ${auth.dx}
 Ordering Physician: ${auth.physician}
 
 Dear ${auth.payer} Medical Director,
@@ -53,7 +51,7 @@ REASON FOR APPEAL:
 The original request was denied, likely citing "${likelyDenialReason}." We respectfully disagree with this determination and provide the following supporting clinical evidence demonstrating clear medical necessity.
 
 CLINICAL JUSTIFICATION:
-${auth.patient} presents with ${icdInfo?.desc || auth.dx} (ICD-10: ${auth.icd}), a condition that significantly impacts the patient's quality of life and functional capacity. The requested procedure, ${cptInfo?.desc || auth.procedure}, is the recognized standard of care for this diagnosis.
+${auth.patient} presents with ${auth.dx} (ICD-10: ${auth.icd}), a condition that significantly impacts the patient's quality of life and functional capacity. The requested procedure, ${auth.procedure}, is the recognized standard of care for this diagnosis.
 
 The patient has undergone conservative management including but not limited to:
 - Physical therapy and rehabilitation (minimum 6-8 weeks)
@@ -66,11 +64,11 @@ Despite these measures, the patient continues to experience significant symptoms
 EVIDENCE-BASED SUPPORT:
 The medical necessity of this procedure is supported by:
 
-1. American Medical Association (AMA) guidelines recommend ${cptInfo?.desc || auth.procedure} for patients with documented ${icdInfo?.desc || auth.dx} who have failed conservative treatment.
+1. American Medical Association (AMA) guidelines recommend ${auth.procedure} for patients with documented ${auth.dx} who have failed conservative treatment.
 
 2. Published peer-reviewed literature in the Journal of the American Medical Association (JAMA) and specialty-specific journals supports the efficacy and cost-effectiveness of this intervention for the patient's condition.
 
-3. ${cptInfo?.cat || "Specialty"} society guidelines from the relevant medical specialty organization endorse this procedure as medically necessary when conservative measures have been exhausted.
+3. Specialty society guidelines from the relevant medical specialty organization endorse this procedure as medically necessary when conservative measures have been exhausted.
 
 4. CMS National Coverage Determination (NCD) and Local Coverage Determination (LCD) criteria support coverage of this procedure under the patient's clinical circumstances.
 
@@ -84,7 +82,7 @@ Per ${auth.payer}'s own clinical policy guidelines, this procedure meets the cri
 All of these criteria are met in this case.
 
 CONCLUSION:
-Based on the clinical evidence presented, the documented failure of conservative treatment, current evidence-based medical guidelines, and ${auth.payer}'s own coverage criteria, we respectfully request that you reverse the denial and authorize CPT ${auth.cpt} (${cptInfo?.desc || auth.procedure}) for ${auth.patient}.
+Based on the clinical evidence presented, the documented failure of conservative treatment, current evidence-based medical guidelines, and ${auth.payer}'s own coverage criteria, we respectfully request that you reverse the denial and authorize CPT ${auth.cpt} (${auth.procedure}) for ${auth.patient}.
 
 We are available for a peer-to-peer review at your convenience. Please contact our office to schedule.
 

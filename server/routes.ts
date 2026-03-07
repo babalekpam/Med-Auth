@@ -191,6 +191,33 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/codes/cpt", requireAuth, async (req, res) => {
+    const q = req.query.q as string | undefined;
+    const category = req.query.category as string | undefined;
+    const codes = await storage.searchCptCodes(q, category);
+    res.json(codes);
+  });
+
+  app.get("/api/codes/icd", requireAuth, async (req, res) => {
+    const q = req.query.q as string | undefined;
+    const category = req.query.category as string | undefined;
+    const codes = await storage.searchIcdCodes(q, category);
+    res.json(codes);
+  });
+
+  app.get("/api/codes/pairs/:cptCode", requireAuth, async (req, res) => {
+    const icdCodes = await storage.getCodePairsForCpt(req.params.cptCode);
+    res.json(icdCodes);
+  });
+
+  app.get("/api/codes/categories", requireAuth, async (_req, res) => {
+    const [cptCategories, icdCategories] = await Promise.all([
+      storage.getCptCategories(),
+      storage.getIcdCategories(),
+    ]);
+    res.json({ cpt: cptCategories, icd: icdCategories });
+  });
+
   app.get("/api/admin/users", requireSuperAdmin, async (_req, res) => {
     const allUsers = await storage.getAllUsers();
     const safeUsers = allUsers.map(({ password: _, ...u }) => u);

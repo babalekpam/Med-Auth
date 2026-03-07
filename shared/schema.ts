@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, timestamp, boolean, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, timestamp, boolean, jsonb, serial } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -55,7 +55,31 @@ export const insertAuthorizationSchema = createInsertSchema(authorizations).pick
   notes: true,
 });
 
+export const cptCodes = pgTable("cpt_codes", {
+  id: serial("id").primaryKey(),
+  code: text("code").notNull().unique(),
+  description: text("description").notNull(),
+  category: text("category").notNull(),
+  requiresAuth: boolean("requires_auth").notNull().default(true),
+});
+
+export const icdCodes = pgTable("icd_codes", {
+  id: serial("id").primaryKey(),
+  code: text("code").notNull().unique(),
+  description: text("description").notNull(),
+  category: text("category").notNull(),
+});
+
+export const codePairs = pgTable("code_pairs", {
+  id: serial("id").primaryKey(),
+  cptCode: text("cpt_code").notNull(),
+  icdCode: text("icd_code").notNull(),
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertAuthorization = z.infer<typeof insertAuthorizationSchema>;
 export type Authorization = typeof authorizations.$inferSelect;
+export type CptCode = typeof cptCodes.$inferSelect;
+export type IcdCode = typeof icdCodes.$inferSelect;
+export type CodePair = typeof codePairs.$inferSelect;

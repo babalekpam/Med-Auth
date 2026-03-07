@@ -1,13 +1,19 @@
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, ilike, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import {
   users,
   authorizations,
+  cptCodes,
+  icdCodes,
+  codePairs,
   type User,
   type InsertUser,
   type Authorization,
   type InsertAuthorization,
+  type CptCode,
+  type IcdCode,
+  type CodePair,
 } from "@shared/schema";
 
 const pool = new pg.Pool({
@@ -96,6 +102,57 @@ export class DatabaseStorage implements IStorage {
       .where(eq(authorizations.id, id))
       .returning();
     return updated;
+  }
+
+  async searchCptCodes(query?: string, category?: string): Promise<CptCode[]> {
+    let q = db.select().from(cptCodes);
+    const conditions = [];
+    if (query) {
+      conditions.push(or(
+        ilike(cptCodes.code, `%${query}%`),
+        ilike(cptCodes.description, `%${query}%`)
+      ));
+    }
+    if (category) {
+      conditions.push(eq(cptCodes.category, category));
+    }
+    if (conditions.length > 0) {
+      return q.where(conditions.length === 1 ? conditions[0]! : sql`${conditions[0]} AND ${conditions[1]}`);
+    }
+    return q;
+  }
+
+  async searchIcdCodes(query?: string, category?: string): Promise<IcdCode[]> {
+    let q = db.select().from(icdCodes);
+    const conditions = [];
+    if (query) {
+      conditions.push(or(
+        ilike(icdCodes.code, `%${query}%`),
+        ilike(icdCodes.description, `%${query}%`)
+      ));
+    }
+    if (category) {
+      conditions.push(eq(icdCodes.category, category));
+    }
+    if (conditions.length > 0) {
+      return q.where(conditions.length === 1 ? conditions[0]! : sql`${conditions[0]} AND ${conditions[1]}`);
+    }
+    return q;
+  }
+
+  async getCodePairsForCpt(cptCode: string): Promise<string[]> {
+    const pairs = await db.select().from(codePairs).where(eq(codePairs.cptCode, cptCode));
+    return pairs.map(p => p.icdCode);
+  }
+
+  async getCptCategories(): Promise<string[]> {
+    const result = await db.selectDistinct({ category: cptCodes.category }).from(cptCodes);
+    return result.map(r => r.category).sort();
+  }
+
+  async getIcdCategories(): Promise<string[]> {
+    const result = await db.selectDistinct({ category: icdCodes.category }).from(icdCodes);
+    return result.map(r => r.category).sort();
   }
 }
 

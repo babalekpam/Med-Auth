@@ -62,6 +62,8 @@ app.use((req, res, next) => {
 (async () => {
   const { seedDatabase } = await import("./seed");
   await seedDatabase();
+  const { seedMedicalCodes } = await import("./seed-codes");
+  await seedMedicalCodes();
   await registerRoutes(httpServer, app);
 
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => {

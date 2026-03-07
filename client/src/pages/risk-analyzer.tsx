@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -11,8 +11,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { PAYER_DATA, CPT_CODES, ICD_CODES, CODE_PAIRS, PAYER_LIST, STATUS_COLORS } from "@/lib/constants";
-import type { Authorization } from "@shared/schema";
+import { PAYER_DATA, PAYER_LIST, STATUS_COLORS } from "@/lib/constants";
+import { useCptCodes, useIcdCodes, useCodePairs } from "@/hooks/use-medical-codes";
+import type { Authorization, CptCode, IcdCode } from "@shared/schema";
 import {
   ShieldAlert,
   AlertTriangle,
@@ -34,11 +35,17 @@ interface RiskResult {
   topDenialReasons: string[];
 }
 
-function computeRisk(payer: string, cptCode: string, icdCode: string): RiskResult {
+function computeRisk(
+  payer: string,
+  cptCode: string,
+  icdCode: string,
+  cptCodes: CptCode[],
+  icdCodes: IcdCode[],
+  validPairs: string[],
+): RiskResult {
   const payerInfo = PAYER_DATA[payer];
-  const cptInfo = CPT_CODES.find((c) => c.code === cptCode);
-  const icdInfo = ICD_CODES.find((c) => c.code === icdCode);
-  const validPairs = CODE_PAIRS[cptCode] || [];
+  const cptInfo = cptCodes.find((c) => c.code === cptCode);
+  const icdInfo = icdCodes.find((c) => c.code === icdCode);
 
   let score = 0;
   const factors: string[] = [];
@@ -67,7 +74,7 @@ function computeRisk(payer: string, cptCode: string, icdCode: string): RiskResul
     factors.push(`${payer} has a favorable approval rate (${payerInfo.rate}%)`);
   }
 
-  if (cptInfo.auth) {
+  if (cptInfo.requiresAuth) {
     score += 15;
     factors.push(`CPT ${cptCode} typically requires prior authorization`);
     recommendations.push("Ensure all clinical documentation is attached before submission");
@@ -84,14 +91,14 @@ function computeRisk(payer: string, cptCode: string, icdCode: string): RiskResul
     factors.push("CPT/ICD pairing is clinically appropriate");
   }
 
-  if (cptInfo.cat === "Orthopedic" || cptInfo.cat === "Cardiac Surgery") {
+  if (cptInfo.category === "Orthopedic" || cptInfo.category === "Cardiac Surgery") {
     score += 10;
-    factors.push(`${cptInfo.cat} procedures face higher scrutiny`);
+    factors.push(`${cptInfo.category} procedures face higher scrutiny`);
     recommendations.push("Include conservative treatment history documentation");
     recommendations.push("Document failed alternative therapies");
   }
 
-  if (cptInfo.cat === "Pain Management") {
+  if (cptInfo.category === "Pain Management") {
     score += 8;
     factors.push("Pain management procedures often require step therapy documentation");
     recommendations.push("Document prior conservative treatments and their outcomes");
@@ -103,7 +110,7 @@ function computeRisk(payer: string, cptCode: string, icdCode: string): RiskResul
     recommendations.push("Submit early to account for longer review times");
   }
 
-  if (["Radiology", "E&M"].includes(cptInfo.cat) && !cptInfo.auth) {
+  if (["Radiology", "E&M"].includes(cptInfo.category) && !cptInfo.requiresAuth) {
     score -= 10;
   }
 
@@ -233,19 +240,29 @@ export default function RiskAnalyzer() {
     queryKey: ["/api/authorizations"],
   });
 
-  const cptCategories = useMemo(() => {
-    const cats = new Set(CPT_CODES.map((c) => c.cat));
-    return Array.from(cats);
-  }, []);
+  const { data: cptCodesData, isLoading: cptLoading } = useCptCodes();
+  const { data: icdCodesData, isLoading: icdLoading } = useIcdCodes();
+  const { data: codePairsData } = useCodePairs(selectedCpt || null);
 
-  const icdCategories = useMemo(() => {
-    const cats = new Set(ICD_CODES.map((c) => c.cat));
-    return Array.from(cats);
-  }, []);
+  const cptCodes = cptCodesData ?? [];
+  const icdCodes = icdCodesData ?? [];
+  const validPairs = codePairsData ?? [];
+
+  const codesLoading = cptLoading || icdLoading;
+
+  const [pendingAnalysis, setPendingAnalysis] = useState(false);
+
+  useEffect(() => {
+    if (pendingAnalysis && selectedPayer && selectedCpt && selectedIcd && cptCodes.length > 0 && icdCodes.length > 0) {
+      const r = computeRisk(selectedPayer, selectedCpt, selectedIcd, cptCodes, icdCodes, validPairs);
+      setResult(r);
+      setPendingAnalysis(false);
+    }
+  }, [pendingAnalysis, validPairs, cptCodes, icdCodes, selectedPayer, selectedCpt, selectedIcd]);
 
   function handleAnalyze() {
     if (!selectedPayer || !selectedCpt || !selectedIcd) return;
-    const r = computeRisk(selectedPayer, selectedCpt, selectedIcd);
+    const r = computeRisk(selectedPayer, selectedCpt, selectedIcd, cptCodes, icdCodes, validPairs);
     setResult(r);
   }
 
@@ -254,8 +271,7 @@ export default function RiskAnalyzer() {
     setSelectedCpt(auth.cpt);
     setSelectedIcd(auth.icd);
     setSelectedAuthId(auth.authId);
-    const r = computeRisk(auth.payer, auth.cpt, auth.icd);
-    setResult(r);
+    setPendingAnalysis(true);
   }
 
   return (
@@ -277,59 +293,70 @@ export default function RiskAnalyzer() {
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Payer</label>
-                  <Select value={selectedPayer} onValueChange={setSelectedPayer}>
-                    <SelectTrigger data-testid="select-payer">
-                      <SelectValue placeholder="Select payer" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {PAYER_LIST.map((p) => (
-                        <SelectItem key={p} value={p} data-testid={`option-payer-${p.replace(/\s+/g, "-").toLowerCase()}`}>
-                          {p}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+              {codesLoading ? (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} className="space-y-1.5">
+                      <Skeleton className="h-4 w-16" />
+                      <Skeleton className="h-9 w-full" />
+                    </div>
+                  ))}
                 </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Payer</label>
+                    <Select value={selectedPayer} onValueChange={setSelectedPayer}>
+                      <SelectTrigger data-testid="select-payer">
+                        <SelectValue placeholder="Select payer" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {PAYER_LIST.map((p) => (
+                          <SelectItem key={p} value={p} data-testid={`option-payer-${p.replace(/\s+/g, "-").toLowerCase()}`}>
+                            {p}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
 
-                <div>
-                  <label className="text-xs font-medium text-muted-foreground mb-1.5 block">CPT Code</label>
-                  <Select value={selectedCpt} onValueChange={setSelectedCpt}>
-                    <SelectTrigger data-testid="select-cpt">
-                      <SelectValue placeholder="Select CPT" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {CPT_CODES.map((c) => (
-                        <SelectItem key={c.code} value={c.code} data-testid={`option-cpt-${c.code}`}>
-                          {c.code} — {c.desc}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground mb-1.5 block">CPT Code</label>
+                    <Select value={selectedCpt} onValueChange={setSelectedCpt}>
+                      <SelectTrigger data-testid="select-cpt">
+                        <SelectValue placeholder="Select CPT" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {cptCodes.map((c) => (
+                          <SelectItem key={c.code} value={c.code} data-testid={`option-cpt-${c.code}`}>
+                            {c.code} — {c.description}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
 
-                <div>
-                  <label className="text-xs font-medium text-muted-foreground mb-1.5 block">ICD-10 Code</label>
-                  <Select value={selectedIcd} onValueChange={setSelectedIcd}>
-                    <SelectTrigger data-testid="select-icd">
-                      <SelectValue placeholder="Select ICD-10" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {ICD_CODES.map((c) => (
-                        <SelectItem key={c.code} value={c.code} data-testid={`option-icd-${c.code}`}>
-                          {c.code} — {c.desc}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground mb-1.5 block">ICD-10 Code</label>
+                    <Select value={selectedIcd} onValueChange={setSelectedIcd}>
+                      <SelectTrigger data-testid="select-icd">
+                        <SelectValue placeholder="Select ICD-10" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {icdCodes.map((c) => (
+                          <SelectItem key={c.code} value={c.code} data-testid={`option-icd-${c.code}`}>
+                            {c.code} — {c.description}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
-              </div>
+              )}
 
               <Button
                 onClick={handleAnalyze}
-                disabled={!selectedPayer || !selectedCpt || !selectedIcd}
+                disabled={!selectedPayer || !selectedCpt || !selectedIcd || codesLoading}
                 data-testid="button-analyze"
               >
                 <FileSearch className="w-4 h-4 mr-2" />

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -14,8 +14,117 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { CPT_CODES, ICD_CODES, PAYER_LIST, CODE_PAIRS, PAYER_DATA } from "@/lib/constants";
-import { FileCheck, AlertTriangle, Info, Send, Loader2 } from "lucide-react";
+import { PAYER_LIST, PAYER_DATA } from "@/lib/constants";
+import { useCptCodes, useIcdCodes, useCodePairs } from "@/hooks/use-medical-codes";
+import { FileCheck, AlertTriangle, Info, Send, Loader2, Search, X } from "lucide-react";
+import type { CptCode, IcdCode } from "@shared/schema";
+
+function CodeSearchSelect({
+  label,
+  codes,
+  value,
+  onSelect,
+  placeholder,
+  testId,
+}: {
+  label: string;
+  codes: { code: string; description: string; category: string }[];
+  value: string;
+  onSelect: (code: string) => void;
+  placeholder: string;
+  testId: string;
+}) {
+  const [search, setSearch] = useState("");
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  const filtered = search.length > 0
+    ? codes.filter(
+        (c) =>
+          c.code.toLowerCase().includes(search.toLowerCase()) ||
+          c.description.toLowerCase().includes(search.toLowerCase())
+      ).slice(0, 30)
+    : codes.slice(0, 30);
+
+  const selectedItem = codes.find((c) => c.code === value);
+
+  return (
+    <div className="space-y-2" ref={ref}>
+      <Label>{label}</Label>
+      <div className="relative">
+        {value && selectedItem && !open ? (
+          <div
+            className="flex items-center gap-2 border rounded-md px-3 py-2 text-sm cursor-pointer"
+            onClick={() => { setOpen(true); setSearch(""); }}
+            data-testid={testId}
+          >
+            <span className="font-mono font-bold text-primary text-xs">{selectedItem.code}</span>
+            <span className="truncate flex-1">{selectedItem.description}</span>
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); onSelect(""); setSearch(""); }}
+              className="text-muted-foreground"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        ) : (
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input
+              data-testid={testId}
+              placeholder={placeholder}
+              value={search}
+              onChange={(e) => { setSearch(e.target.value); setOpen(true); }}
+              onFocus={() => setOpen(true)}
+              className="pl-9"
+            />
+          </div>
+        )}
+        {open && (
+          <div className="absolute z-50 w-full mt-1 bg-popover border rounded-md shadow-lg max-h-60 overflow-y-auto">
+            {filtered.length === 0 ? (
+              <div className="px-3 py-4 text-sm text-muted-foreground text-center">
+                {search ? "No codes found" : "Start typing to search..."}
+              </div>
+            ) : (
+              filtered.map((c) => (
+                <button
+                  key={c.code}
+                  type="button"
+                  className="w-full px-3 py-2 text-left text-sm hover:bg-accent flex items-start gap-2"
+                  onClick={() => { onSelect(c.code); setOpen(false); setSearch(""); }}
+                  data-testid={`code-option-${c.code}`}
+                >
+                  <span className="font-mono font-bold text-primary text-xs shrink-0 pt-0.5">{c.code}</span>
+                  <span className="flex-1">
+                    <span className="block">{c.description}</span>
+                    <span className="text-[10px] text-muted-foreground">{c.category}</span>
+                  </span>
+                </button>
+              ))
+            )}
+            {codes.length > 30 && search.length === 0 && (
+              <div className="px-3 py-2 text-xs text-muted-foreground text-center border-t">
+                Type to search {codes.length} codes...
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function SubmitAuth() {
   const { toast } = useToast();
@@ -31,6 +140,10 @@ export default function SubmitAuth() {
     physician: "",
     notes: "",
   });
+
+  const { data: allCptCodes = [] } = useCptCodes();
+  const { data: allIcdCodes = [] } = useIcdCodes();
+  const { data: suggestedIcds = [] } = useCodePairs(form.cpt || null);
 
   const mutation = useMutation({
     mutationFn: async (data: typeof form) => {
@@ -58,22 +171,37 @@ export default function SubmitAuth() {
   });
 
   const handleCptChange = (code: string) => {
-    const cptItem = CPT_CODES.find((c) => c.code === code);
-    const suggestedIcds = CODE_PAIRS[code] || [];
-    const suggestedIcd = suggestedIcds[0] || "";
-    const icdItem = ICD_CODES.find((i) => i.code === suggestedIcd);
+    if (!code) {
+      setForm({ ...form, cpt: "", procedure: "", icd: "", dx: "" });
+      return;
+    }
+    const cptItem = allCptCodes.find((c) => c.code === code);
     setForm({
       ...form,
       cpt: code,
-      procedure: cptItem?.desc || "",
-      icd: suggestedIcd,
-      dx: icdItem?.desc || "",
+      procedure: cptItem?.description || "",
+      icd: "",
+      dx: "",
     });
   };
 
+  useEffect(() => {
+    if (suggestedIcds.length > 0 && form.cpt && !form.icd && allIcdCodes.length > 0) {
+      const firstIcd = suggestedIcds[0];
+      const icdItem = allIcdCodes.find((i) => i.code === firstIcd);
+      if (icdItem) {
+        setForm((prev) => ({ ...prev, icd: firstIcd, dx: icdItem.description }));
+      }
+    }
+  }, [suggestedIcds, form.cpt, allIcdCodes]);
+
   const handleIcdChange = (code: string) => {
-    const icdItem = ICD_CODES.find((i) => i.code === code);
-    setForm({ ...form, icd: code, dx: icdItem?.desc || "" });
+    if (!code) {
+      setForm({ ...form, icd: "", dx: "" });
+      return;
+    }
+    const icdItem = allIcdCodes.find((i) => i.code === code);
+    setForm({ ...form, icd: code, dx: icdItem?.description || "" });
   };
 
   const selectedPayer = form.payer ? PAYER_DATA[form.payer] : null;
@@ -84,6 +212,11 @@ export default function SubmitAuth() {
     mutation.mutate(form);
   };
 
+  const icdCodesForDisplay = form.cpt && suggestedIcds.length > 0
+    ? allIcdCodes.filter((c) => suggestedIcds.includes(c.code))
+        .concat(allIcdCodes.filter((c) => !suggestedIcds.includes(c.code)))
+    : allIcdCodes;
+
   return (
     <div className="p-6 max-w-4xl mx-auto space-y-6" data-testid="submit-auth-page">
       <div>
@@ -92,7 +225,7 @@ export default function SubmitAuth() {
           New Prior Authorization
         </h1>
         <p className="text-muted-foreground text-sm mt-1">
-          Submit a new prior authorization request with intelligent code matching
+          Submit a new prior authorization request with intelligent code matching ({allCptCodes.length} CPT codes, {allIcdCodes.length} ICD-10 codes)
         </p>
       </div>
 
@@ -190,37 +323,29 @@ export default function SubmitAuth() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>CPT Code</Label>
-                <Select value={form.cpt} onValueChange={handleCptChange}>
-                  <SelectTrigger data-testid="select-cpt">
-                    <SelectValue placeholder="Select procedure code" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {CPT_CODES.map((c) => (
-                      <SelectItem key={c.code} value={c.code}>
-                        {c.code} - {c.desc}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>ICD-10 Code</Label>
-                <Select value={form.icd} onValueChange={handleIcdChange}>
-                  <SelectTrigger data-testid="select-icd">
-                    <SelectValue placeholder="Select diagnosis code" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ICD_CODES.map((c) => (
-                      <SelectItem key={c.code} value={c.code}>
-                        {c.code} - {c.desc}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              <CodeSearchSelect
+                label="CPT Code"
+                codes={allCptCodes}
+                value={form.cpt}
+                onSelect={handleCptChange}
+                placeholder="Search CPT codes..."
+                testId="select-cpt"
+              />
+              <CodeSearchSelect
+                label="ICD-10 Code"
+                codes={icdCodesForDisplay}
+                value={form.icd}
+                onSelect={handleIcdChange}
+                placeholder="Search ICD-10 codes..."
+                testId="select-icd"
+              />
             </div>
+            {suggestedIcds.length > 0 && form.cpt && (
+              <div className="p-2 bg-primary/5 rounded-lg text-xs text-primary flex items-center gap-2">
+                <Info className="w-3.5 h-3.5 shrink-0" />
+                <span>Suggested ICD-10 codes for this procedure are prioritized in the list</span>
+              </div>
+            )}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="procedure">Procedure Description</Label>

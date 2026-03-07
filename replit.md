@@ -17,7 +17,9 @@ MedAuth helps medical practices manage prior authorization requests with payer i
 - `server/seed.ts` - Demo data seeder + super admin creation
 - `client/src/App.tsx` - Main app with routing and auth guard
 - `client/src/lib/auth.tsx` - Auth context provider
-- `client/src/lib/constants.ts` - Payer data, CPT/ICD codes, status colors
+- `server/seed-codes.ts` - Medical codes seeder (192 CPT, 159 ICD-10, 138 code pairs)
+- `client/src/hooks/use-medical-codes.ts` - React hooks for medical code API queries
+- `client/src/lib/constants.ts` - Payer data, status colors
 - `client/src/components/app-sidebar.tsx` - Navigation sidebar (14 items + admin)
 - `client/src/pages/` - All page components
 
@@ -52,7 +54,15 @@ MedAuth helps medical practices manage prior authorization requests with payer i
 
 ## Database
 - PostgreSQL via Drizzle ORM
-- Tables: users, authorizations, session (auto-created by connect-pg-simple)
+- Tables: users, authorizations, session (auto-created by connect-pg-simple), cpt_codes, icd_codes, code_pairs
+
+## Medical Codes API
+- GET /api/codes/cpt?q=&category= — search CPT codes (192 codes across 20 categories)
+- GET /api/codes/icd?q=&category= — search ICD-10 codes (159 codes across 13 categories)
+- GET /api/codes/pairs/:cptCode — get valid ICD codes for a CPT code (138 pairings)
+- GET /api/codes/categories — get all CPT and ICD categories
+- Frontend uses useCptCodes, useIcdCodes, useCodePairs, useCodeCategories hooks
+- New Auth page has searchable code selectors with auto-suggestion of ICD codes based on selected CPT
 
 ## Design
 - Dark navy sidebar with blue accent colors
