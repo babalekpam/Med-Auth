@@ -90,7 +90,7 @@ const NAV_LINKS = [
 ];
 
 const HERO_METRICS = [
-  { value: "94%", label: "Avg. Approval Rate" },
+  { value: "96%", label: "Avg. Approval Rate" },
   { value: "60%", label: "Faster Processing" },
   { value: "15h+", label: "Saved Weekly" },
 ];
@@ -106,7 +106,7 @@ const FEATURES = [
     title: "AI-Powered Risk Scoring",
     description: "Pre-screen every authorization for denial risk before submission. Get an instant score with specific, actionable recommendations to maximize approval chances.",
     tag: "AI Engine",
-    highlight: "Catch 94% of denial triggers before submission",
+    highlight: "Catch 96% of denial triggers before submission",
   },
   {
     icon: FileCheck,
@@ -181,7 +181,7 @@ const COMPARISON_ROWS = [
   { feature: "Automated Appeal Letter Generation", us: true, traditional: false },
   { feature: "Real-Time Payer Intelligence", us: true, traditional: false },
   { feature: "Policy Change Alerts", us: true, traditional: false },
-  { feature: "Average Approval Rate", us: "94%", traditional: "71%" },
+  { feature: "Average Approval Rate", us: "96%", traditional: "71%" },
   { feature: "Average Processing Time", us: "< 2 min", traditional: "45+ min" },
   { feature: "Appeal Turnaround", us: "Instant", traditional: "2-5 days" },
   { feature: "Payer Coverage", us: "40+ payers", traditional: "Manual lookup" },
@@ -297,7 +297,7 @@ const FAQ_ITEMS = [
   },
   {
     question: "What kind of approval rate improvement can I expect?",
-    answer: "Our customers see an average 94% approval rate compared to the industry average of 71%. The AI risk scorer catches common denial triggers — missing documentation, incorrect code combinations, payer-specific requirements — before submission, significantly improving first-pass approval rates.",
+    answer: "Our customers see an average 96% approval rate compared to the industry average of 71%. The AI risk scorer catches common denial triggers — missing documentation, incorrect code combinations, payer-specific requirements — before submission, significantly improving first-pass approval rates.",
   },
   {
     question: "How does the AI appeal generation work?",
@@ -470,7 +470,7 @@ export default function LandingPage() {
                   </span>
                 </h2>
                 <p className="text-lg sm:text-xl text-muted-foreground leading-relaxed max-w-xl" data-testid="text-hero-subtitle">
-                  ARGILETTE MedAuth uses AI to submit, track, and appeal prior authorizations automatically. Achieve 94% approval rates, reduce turnaround by 60%, and save 15+ hours per week.
+                  ARGILETTE MedAuth uses AI to submit, track, and appeal prior authorizations automatically. Achieve 96% approval rates, reduce turnaround by 60%, and save 15+ hours per week.
                 </p>
               </div>
               <div className="flex flex-col sm:flex-row gap-3">
@@ -557,9 +557,9 @@ export default function LandingPage() {
                     </div>
                     <div className="flex items-center gap-3">
                       <div className="flex-1 h-2 bg-white/[0.06] rounded-full overflow-hidden">
-                        <div className="h-full w-[94%] bg-gradient-to-r from-emerald-400 to-emerald-500 rounded-full" />
+                        <div className="h-full w-[96%] bg-gradient-to-r from-emerald-400 to-emerald-500 rounded-full" />
                       </div>
-                      <span className="text-emerald-400 text-xs font-bold">94%</span>
+                      <span className="text-emerald-400 text-xs font-bold">96%</span>
                     </div>
                     <p className="text-white/30 text-[10px] mt-1.5">High approval probability — all criteria met</p>
                   </div>
@@ -588,7 +588,7 @@ export default function LandingPage() {
       <section className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8" data-testid="stats-section">
         <div className="max-w-5xl mx-auto">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8 md:gap-12">
-            <AnimatedStat value={94} suffix="%" label="Average Approval Rate" />
+            <AnimatedStat value={96} suffix="%" label="Average Approval Rate" />
             <AnimatedStat value={60} suffix="%" label="Faster Processing" />
             <AnimatedStat value={15} suffix="h+" label="Saved Per Week" />
             <AnimatedStat value={40} suffix="+" label="Payers Supported" />
@@ -647,7 +647,7 @@ export default function LandingPage() {
               <div className="space-y-4">
                 {[
                   { title: "Predictable Payment Outcomes", desc: "Know your reimbursement status before performing the procedure" },
-                  { title: "Reduced Claim Denials", desc: "Pre-approved claims see up to 94% fewer post-service denials" },
+                  { title: "Reduced Claim Denials", desc: "Pre-approved claims see up to 96% fewer post-service denials" },
                   { title: "Better Alignment with Payer Guidelines", desc: "Ensure procedures meet medical necessity criteria upfront" },
                   { title: "Cleaner Coding & Documentation", desc: "AI-assisted code selection improves compliance and accuracy" },
                 ].map((item, i) => (
