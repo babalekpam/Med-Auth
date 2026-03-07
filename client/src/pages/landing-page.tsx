@@ -470,7 +470,7 @@ export default function LandingPage() {
                   </span>
                 </h2>
                 <p className="text-lg sm:text-xl text-muted-foreground leading-relaxed max-w-xl" data-testid="text-hero-subtitle">
-                  ARGILETTE MedAuth uses AI to submit, track, and appeal prior authorizations automatically. Achieve 96% approval rates, reduce turnaround by 60%, and save 15+ hours per week.
+                  ARGILETTE MedAuth uses automation to submit, track, and appeal prior authorizations automatically. Achieve 96% approval rates, reduce turnaround by 60%, and save 15+ hours per week.
                 </p>
               </div>
               <div className="flex flex-col sm:flex-row gap-3">
