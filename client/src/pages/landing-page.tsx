@@ -614,6 +614,97 @@ export default function LandingPage() {
         </div>
       </section>
 
+      <section className="py-20 sm:py-28 px-4 sm:px-6 lg:px-8 bg-gradient-to-br from-[hsl(210,55%,9%)] via-[hsl(215,60%,12%)] to-[hsl(207,90%,14%)] relative overflow-hidden" data-testid="pa-vs-retro-section">
+        <div className="absolute inset-0">
+          <div className="absolute top-0 right-1/4 w-[500px] h-[500px] bg-blue-500/[0.05] rounded-full blur-[120px]" />
+          <div className="absolute bottom-0 left-1/4 w-[400px] h-[400px] bg-purple-500/[0.04] rounded-full blur-[120px]" />
+        </div>
+        <div className="max-w-7xl mx-auto relative z-10">
+          <div className="text-center mb-14 max-w-3xl mx-auto">
+            <Badge className="text-xs font-semibold px-3 py-1.5 mb-5 bg-white/10 text-white border-white/10">
+              Why It Matters
+            </Badge>
+            <h3 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white mb-5 leading-tight">
+              Prior Authorization Benefits vs.{" "}
+              <span className="bg-gradient-to-r from-red-400 to-orange-400 bg-clip-text text-transparent">Retro Authorization Challenges</span>
+            </h3>
+            <p className="text-white/60 text-lg leading-relaxed">
+              Proactive prior authorization dramatically outperforms retroactive approaches. Here's why practices that invest in PA management see better outcomes.
+            </p>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-6 lg:gap-8 max-w-5xl mx-auto">
+            <div className="rounded-2xl bg-gradient-to-br from-emerald-500/10 to-emerald-600/5 border border-emerald-500/20 p-7 sm:p-8 space-y-6" data-testid="card-pa-benefits">
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-xl bg-emerald-500/15 flex items-center justify-center border border-emerald-500/20">
+                  <CheckCircle2 className="w-6 h-6 text-emerald-400" />
+                </div>
+                <div>
+                  <h4 className="font-bold text-white text-lg">Prior Authorization</h4>
+                  <p className="text-emerald-400 text-sm font-semibold">Advantages</p>
+                </div>
+              </div>
+              <div className="space-y-4">
+                {[
+                  { title: "Predictable Payment Outcomes", desc: "Know your reimbursement status before performing the procedure" },
+                  { title: "Reduced Claim Denials", desc: "Pre-approved claims see up to 94% fewer post-service denials" },
+                  { title: "Better Alignment with Payer Guidelines", desc: "Ensure procedures meet medical necessity criteria upfront" },
+                  { title: "Cleaner Coding & Documentation", desc: "AI-assisted code selection improves compliance and accuracy" },
+                ].map((item, i) => (
+                  <div key={i} className="flex items-start gap-3 bg-white/[0.04] rounded-xl p-4 border border-white/[0.05]">
+                    <div className="w-7 h-7 rounded-lg bg-emerald-500/15 flex items-center justify-center flex-shrink-0 mt-0.5">
+                      <CheckCircle className="w-4 h-4 text-emerald-400" />
+                    </div>
+                    <div>
+                      <p className="text-white font-semibold text-sm">{item.title}</p>
+                      <p className="text-white/60 text-sm mt-1 leading-relaxed">{item.desc}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-2xl bg-gradient-to-br from-red-500/10 to-orange-600/5 border border-red-500/20 p-7 sm:p-8 space-y-6" data-testid="card-retro-challenges">
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-xl bg-red-500/15 flex items-center justify-center border border-red-500/20">
+                  <AlertCircle className="w-6 h-6 text-red-400" />
+                </div>
+                <div>
+                  <h4 className="font-bold text-white text-lg">Retro Authorization</h4>
+                  <p className="text-red-400 text-sm font-semibold">Challenges</p>
+                </div>
+              </div>
+              <div className="space-y-4">
+                {[
+                  { title: "High Risk of Non-Payment", desc: "Services rendered without pre-approval face significant reimbursement uncertainty" },
+                  { title: "Frequent Denials", desc: "Retroactive claims are denied at 3x the rate of pre-authorized procedures" },
+                  { title: "Increased Administrative Workload", desc: "Appeals and resubmissions consume staff time and delay revenue cycles" },
+                  { title: "Revenue Cycle Disruption", desc: "Unpredictable cash flow and write-offs impact practice financial health" },
+                ].map((item, i) => (
+                  <div key={i} className="flex items-start gap-3 bg-white/[0.04] rounded-xl p-4 border border-white/[0.05]">
+                    <div className="w-7 h-7 rounded-lg bg-red-500/15 flex items-center justify-center flex-shrink-0 mt-0.5">
+                      <X className="w-4 h-4 text-red-400" />
+                    </div>
+                    <div>
+                      <p className="text-white font-semibold text-sm">{item.title}</p>
+                      <p className="text-white/60 text-sm mt-1 leading-relaxed">{item.desc}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-10 text-center">
+            <a href="/auth" data-testid="pa-vs-retro-cta">
+              <Button size="lg" className="text-base px-10 h-12 gap-2 shadow-xl shadow-primary/30" data-testid="button-pa-vs-retro-cta">
+                Automate Your Prior Authorizations <ArrowRight className="w-4 h-4" />
+              </Button>
+            </a>
+          </div>
+        </div>
+      </section>
+
       <section id="features" className="py-20 sm:py-28 px-4 sm:px-6 lg:px-8" data-testid="features-section">
         <div className="max-w-7xl mx-auto">
           <div className="text-center mb-16 max-w-3xl mx-auto">
