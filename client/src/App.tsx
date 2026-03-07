@@ -15,6 +15,7 @@ import AuthHistory from "@/pages/auth-history";
 import Analytics from "@/pages/analytics";
 import PayerIntel from "@/pages/payer-intel";
 import HIPAACompliance from "@/pages/hipaa-compliance";
+import AdminPortal from "@/pages/admin-portal";
 
 function Router() {
   return (
@@ -25,6 +26,7 @@ function Router() {
       <Route path="/analytics" component={Analytics} />
       <Route path="/payer-intel" component={PayerIntel} />
       <Route path="/hipaa" component={HIPAACompliance} />
+      <Route path="/admin" component={AdminPortal} />
       <Route component={NotFound} />
     </Switch>
   );

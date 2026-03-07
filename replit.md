@@ -28,9 +28,19 @@ MedAuth helps medical practices manage prior authorization requests with payer i
 - `/analytics` - Performance metrics and charts
 - `/payer-intel` - Payer approval rates and denial patterns
 - `/hipaa` - HIPAA compliance information
+- `/admin` - Owner Portal (super admin only) — platform-wide user and authorization management
 
-## Demo Account
-- Username: `demo` / Password: `demo123`
+## Accounts
+- Demo user: `demo` / `demo123`
+- Super admin: `abel@argilette.com` / password via SUPER_ADMIN_PASSWORD env var (role: superadmin)
+- Login supports both username and email
+
+## Super Admin Features
+- Owner Portal page with platform-wide stats, user list, and all authorizations
+- Sidebar shows "ADMINISTRATION" section with Owner Portal link (superadmin only)
+- Super admin sees ALL authorizations on dashboard/history/analytics pages
+- Super admin can update status on any authorization (not ownership-restricted)
+- Admin API routes: GET /api/admin/users, GET /api/admin/authorizations (requireSuperAdmin middleware)
 
 ## Database
 - PostgreSQL via Drizzle ORM

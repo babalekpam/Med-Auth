@@ -20,6 +20,7 @@ import {
   Building2,
   Shield,
   LogOut,
+  Crown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -30,6 +31,10 @@ const NAV_ITEMS = [
   { title: "Analytics", url: "/analytics", icon: BarChart3 },
   { title: "Payer Intelligence", url: "/payer-intel", icon: Building2 },
   { title: "HIPAA Compliance", url: "/hipaa", icon: Shield },
+];
+
+const ADMIN_NAV = [
+  { title: "Owner Portal", url: "/admin", icon: Crown },
 ];
 
 export function AppSidebar() {
@@ -77,6 +82,33 @@ export function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+
+        {user?.role === "superadmin" && (
+          <SidebarGroup>
+            <SidebarGroupLabel className="text-sidebar-foreground/30 text-[10px] tracking-[0.1em]">ADMINISTRATION</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {ADMIN_NAV.map((item) => {
+                  const isActive = location === item.url;
+                  return (
+                    <SidebarMenuItem key={item.title}>
+                      <SidebarMenuButton
+                        asChild
+                        isActive={isActive}
+                        data-testid={`nav-${item.title.replace(/\s/g, "-").toLowerCase()}`}
+                      >
+                        <Link href={item.url}>
+                          <item.icon className="w-4 h-4" />
+                          <span>{item.title}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  );
+                })}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
       </SidebarContent>
 
       <SidebarFooter className="p-3 space-y-2">

@@ -19,8 +19,11 @@ export const db = drizzle(pool);
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  getAllUsers(): Promise<User[]>;
   getAuthorizationsByUser(userId: string): Promise<Authorization[]>;
+  getAllAuthorizations(): Promise<Authorization[]>;
   getAuthorization(id: string): Promise<Authorization | undefined>;
   createAuthorization(userId: string, auth: InsertAuthorization): Promise<Authorization>;
   updateAuthorizationStatus(id: string, status: string): Promise<Authorization | undefined>;
@@ -37,9 +40,18 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user;
+  }
+
   async createUser(insertUser: InsertUser): Promise<User> {
     const [user] = await db.insert(users).values(insertUser).returning();
     return user;
+  }
+
+  async getAllUsers(): Promise<User[]> {
+    return db.select().from(users);
   }
 
   async getAuthorizationsByUser(userId: string): Promise<Authorization[]> {
@@ -47,6 +59,13 @@ export class DatabaseStorage implements IStorage {
       .select()
       .from(authorizations)
       .where(eq(authorizations.userId, userId))
+      .orderBy(desc(authorizations.submitted));
+  }
+
+  async getAllAuthorizations(): Promise<Authorization[]> {
+    return db
+      .select()
+      .from(authorizations)
       .orderBy(desc(authorizations.submitted));
   }
 

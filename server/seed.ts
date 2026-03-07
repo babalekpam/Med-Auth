@@ -14,6 +14,29 @@ async function hashPassword(password: string): Promise<string> {
 
 export async function seedDatabase() {
   const existingUsers = await db.select().from(users);
+
+  const superAdminEmail = "abel@argilette.com";
+  const hasSuperAdmin = existingUsers.some(u => u.email === superAdminEmail);
+  if (!hasSuperAdmin) {
+    const adminPw = process.env.SUPER_ADMIN_PASSWORD;
+    if (!adminPw) {
+      console.log("SUPER_ADMIN_PASSWORD not set — skipping super admin seed.");
+    } else {
+      console.log("Creating super admin account...");
+      const superAdminPassword = await hashPassword(adminPw);
+      await db.insert(users).values({
+        username: "abel",
+        password: superAdminPassword,
+        firstName: "Abel",
+        lastName: "Argilette",
+        email: superAdminEmail,
+        role: "superadmin",
+        practiceName: "ARGILETTE LLC",
+      });
+      console.log("Super admin account created.");
+    }
+  }
+
   if (existingUsers.length > 0) return;
 
   console.log("Seeding database with demo data...");

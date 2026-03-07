@@ -28,6 +28,17 @@ function requireAuth(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
+async function requireSuperAdmin(req: Request, res: Response, next: NextFunction) {
+  if (!req.session.userId) {
+    return res.status(401).json({ message: "Not authenticated" });
+  }
+  const user = await storage.getUser(req.session.userId);
+  if (!user || user.role !== "superadmin") {
+    return res.status(403).json({ message: "Super admin access required" });
+  }
+  next();
+}
+
 declare module "express-session" {
   interface SessionData {
     userId: string;
@@ -92,12 +103,15 @@ export async function registerRoutes(
     try {
       const { username, password } = req.body;
       if (!username || !password) {
-        return res.status(400).json({ message: "Username and password required" });
+        return res.status(400).json({ message: "Username/email and password required" });
       }
 
-      const user = await storage.getUserByUsername(username);
+      let user = await storage.getUserByUsername(username);
+      if (!user) {
+        user = await storage.getUserByEmail(username);
+      }
       if (!user || !(await comparePasswords(password, user.password))) {
-        return res.status(401).json({ message: "Invalid username or password" });
+        return res.status(401).json({ message: "Invalid credentials" });
       }
 
       req.session.userId = user.id;
@@ -127,6 +141,11 @@ export async function registerRoutes(
   });
 
   app.get("/api/authorizations", requireAuth, async (req, res) => {
+    const currentUser = await storage.getUser(req.session.userId!);
+    if (currentUser?.role === "superadmin") {
+      const auths = await storage.getAllAuthorizations();
+      return res.json(auths);
+    }
     const auths = await storage.getAuthorizationsByUser(req.session.userId!);
     res.json(auths);
   });
@@ -154,7 +173,8 @@ export async function registerRoutes(
       if (!existing) {
         return res.status(404).json({ message: "Authorization not found" });
       }
-      if (existing.userId !== req.session.userId) {
+      const currentUser = await storage.getUser(req.session.userId!);
+      if (existing.userId !== req.session.userId && currentUser?.role !== "superadmin") {
         return res.status(403).json({ message: "Not authorized" });
       }
       const auth = await storage.updateAuthorizationStatus(req.params.id, status);
@@ -162,6 +182,17 @@ export async function registerRoutes(
     } catch (e: any) {
       res.status(500).json({ message: e.message });
     }
+  });
+
+  app.get("/api/admin/users", requireSuperAdmin, async (_req, res) => {
+    const allUsers = await storage.getAllUsers();
+    const safeUsers = allUsers.map(({ password: _, ...u }) => u);
+    res.json(safeUsers);
+  });
+
+  app.get("/api/admin/authorizations", requireSuperAdmin, async (_req, res) => {
+    const allAuths = await storage.getAllAuthorizations();
+    res.json(allAuths);
   });
 
   return httpServer;
