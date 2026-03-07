@@ -1,7 +1,7 @@
-import OpenAI from "openai";
+import Anthropic from "@anthropic-ai/sdk";
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
+const anthropic = new Anthropic({
+  apiKey: process.env.ANTHROPIC_API_KEY,
 });
 
 export async function suggestMedicalCodes(
@@ -33,16 +33,16 @@ Return your response in this exact JSON format:
 
 Only return valid JSON, no other text.`;
 
-  const message = await openai.messages.create({
-    model: "claude-3-5-sonnet-20241022",
+  const message = await anthropic.messages.create({
+    model: "claude-sonnet-4-20250514",
     max_tokens: 500,
     messages: [{ role: "user", content: prompt }],
   });
 
   const content = message.content[0];
   if (content.type !== "text") throw new Error("Unexpected response type");
-
-  const parsed = JSON.parse(content.text);
+  const clean = content.text.replace(/```json|```/g, "").trim();
+  const parsed = JSON.parse(clean);
   return {
     cptCode: parsed.cptCode,
     cptDescription: parsed.cptDescription,
@@ -89,16 +89,16 @@ Provide a risk assessment in this JSON format:
 
 Only return valid JSON, no other text.`;
 
-  const message = await openai.messages.create({
-    model: "claude-3-5-sonnet-20241022",
+  const message = await anthropic.messages.create({
+    model: "claude-sonnet-4-20250514",
     max_tokens: 700,
     messages: [{ role: "user", content: prompt }],
   });
 
   const content = message.content[0];
   if (content.type !== "text") throw new Error("Unexpected response type");
-
-  const parsed = JSON.parse(content.text);
+  const clean = content.text.replace(/```json|```/g, "").trim();
+  const parsed = JSON.parse(clean);
   return {
     riskScore: parsed.riskScore,
     riskLevel: parsed.riskLevel,
@@ -123,7 +123,7 @@ export async function generateAppealLetterAI(
   urgency: string
 ): Promise<string> {
   const urgencyNote = urgency === "urgent" ? "This is an urgent case requiring expedited review. " : "";
-  
+
   const prompt = `You are a medical billing expert. Generate a professional prior authorization appeal letter.
 
 ${urgencyNote}
@@ -146,14 +146,13 @@ Generate a compelling, professional appeal letter that:
 
 Format the letter professionally with proper spacing and sections.`;
 
-  const message = await openai.messages.create({
-    model: "claude-3-5-sonnet-20241022",
+  const message = await anthropic.messages.create({
+    model: "claude-sonnet-4-20250514",
     max_tokens: 2000,
     messages: [{ role: "user", content: prompt }],
   });
 
   const content = message.content[0];
   if (content.type !== "text") throw new Error("Unexpected response type");
-
   return content.text;
 }

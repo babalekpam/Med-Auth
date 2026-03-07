@@ -1,8 +1,8 @@
 import { db } from "./storage";
-import { users, authorizations } from "@shared/schema";
+import { users, practices, authorizations, emailVerifications } from "@shared/schema";
 import { scrypt, randomBytes } from "crypto";
 import { promisify } from "util";
-import { eq, isNull } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 const scryptAsync = promisify(scrypt);
 
@@ -13,7 +13,6 @@ async function hashPassword(password: string): Promise<string> {
 }
 
 export async function seedDatabase() {
-  const { emailVerifications } = await import("@shared/schema");
   const unverifiedUsers = await db.select({ id: users.id }).from(users).where(eq(users.emailVerified, false));
   for (const u of unverifiedUsers) {
     const [hasToken] = await db.select({ id: emailVerifications.id }).from(emailVerifications).where(eq(emailVerifications.userId, u.id)).limit(1);
@@ -24,31 +23,72 @@ export async function seedDatabase() {
 
   const existingUsers = await db.select().from(users);
 
-  const superAdminEmail = "abel@argilette.com";
+  const superAdminEmail = "info@track-med.com";
   const hasSuperAdmin = existingUsers.some(u => u.email === superAdminEmail);
   if (!hasSuperAdmin) {
-    const adminPw = process.env.SUPER_ADMIN_PASSWORD;
-    if (!adminPw) {
-      console.log("SUPER_ADMIN_PASSWORD not set — skipping super admin seed.");
-    } else {
-      console.log("Creating super admin account...");
-      const superAdminPassword = await hashPassword(adminPw);
-      await db.insert(users).values({
-        username: "abel",
-        password: superAdminPassword,
-        firstName: "Abel",
-        lastName: "Argilette",
-        email: superAdminEmail,
-        role: "superadmin",
-        practiceName: "ARGILETTE LLC",
-      });
-      console.log("Super admin account created.");
-    }
+    const adminPw = process.env.SUPERADMIN_PASSWORD || "TrackMed2025!";
+    console.log("Creating super admin account...");
+
+    const [practice] = await db.insert(practices).values({
+      name: "Track-Med Billing Solutions",
+      plan: "enterprise",
+      ownerId: "temp",
+    }).returning();
+
+    const superAdminPassword = await hashPassword(adminPw);
+    const [adminUser] = await db.insert(users).values({
+      username: "superadmin",
+      password: superAdminPassword,
+      firstName: "Track-Med",
+      lastName: "Admin",
+      email: superAdminEmail,
+      role: "superadmin",
+      practiceName: "Track-Med Billing Solutions",
+      practiceId: practice!.id,
+      emailVerified: true,
+    }).returning();
+
+    await db.update(practices).set({ ownerId: adminUser!.id }).where(eq(practices.id, practice!.id));
+    console.log("Super admin account created.");
+  }
+
+  const abelEmail = "abel@argilette.com";
+  const hasAbel = existingUsers.some(u => u.email === abelEmail);
+  if (!hasAbel && process.env.SUPER_ADMIN_PASSWORD) {
+    console.log("Creating abel@argilette.com super admin...");
+
+    const [practice] = await db.insert(practices).values({
+      name: "ARGILETTE LLC",
+      plan: "enterprise",
+      ownerId: "temp",
+    }).returning();
+
+    const pw = await hashPassword(process.env.SUPER_ADMIN_PASSWORD);
+    const [abelUser] = await db.insert(users).values({
+      username: "abel",
+      password: pw,
+      firstName: "Abel",
+      lastName: "Argilette",
+      email: abelEmail,
+      role: "superadmin",
+      practiceName: "ARGILETTE LLC",
+      practiceId: practice!.id,
+      emailVerified: true,
+    }).returning();
+
+    await db.update(practices).set({ ownerId: abelUser!.id }).where(eq(practices.id, practice!.id));
+    console.log("abel@argilette.com super admin created.");
   }
 
   if (existingUsers.length > 0) return;
 
   console.log("Seeding database with demo data...");
+
+  const [demoPractice] = await db.insert(practices).values({
+    name: "Coastal Orthopedic Associates",
+    plan: "professional",
+    ownerId: "temp",
+  }).returning();
 
   const password = await hashPassword("demo123");
   const [demoUser] = await db
@@ -60,13 +100,18 @@ export async function seedDatabase() {
       lastName: "Mitchell",
       email: "sarah@coastalortho.com",
       practiceName: "Coastal Orthopedic Associates",
+      practiceId: demoPractice!.id,
+      emailVerified: true,
     })
     .returning();
+
+  await db.update(practices).set({ ownerId: demoUser!.id }).where(eq(practices.id, demoPractice!.id));
 
   const sampleAuths = [
     {
       authId: "PA-R2K8M-XJQL",
-      userId: demoUser.id,
+      practiceId: demoPractice!.id,
+      userId: demoUser!.id,
       patient: "Anderson, James",
       dob: "1958-03-15",
       payer: "UnitedHealthcare",
@@ -82,7 +127,8 @@ export async function seedDatabase() {
     },
     {
       authId: "PA-N5T3W-BFHK",
-      userId: demoUser.id,
+      practiceId: demoPractice!.id,
+      userId: demoUser!.id,
       patient: "Rodriguez, Maria",
       dob: "1972-08-22",
       payer: "Aetna",
@@ -98,7 +144,8 @@ export async function seedDatabase() {
     },
     {
       authId: "PA-K7Y1P-MGVD",
-      userId: demoUser.id,
+      practiceId: demoPractice!.id,
+      userId: demoUser!.id,
       patient: "Chen, William",
       dob: "1965-11-09",
       payer: "Blue Cross Blue Shield",
@@ -114,7 +161,8 @@ export async function seedDatabase() {
     },
     {
       authId: "PA-Q9A6L-RSWN",
-      userId: demoUser.id,
+      practiceId: demoPractice!.id,
+      userId: demoUser!.id,
       patient: "Thompson, Linda",
       dob: "1980-05-30",
       payer: "Cigna",
@@ -130,7 +178,8 @@ export async function seedDatabase() {
     },
     {
       authId: "PA-H4F2C-YPKT",
-      userId: demoUser.id,
+      practiceId: demoPractice!.id,
+      userId: demoUser!.id,
       patient: "Williams, Robert",
       dob: "1950-01-18",
       payer: "Medicare",
@@ -146,7 +195,8 @@ export async function seedDatabase() {
     },
     {
       authId: "PA-B1G8R-ZCVT",
-      userId: demoUser.id,
+      practiceId: demoPractice!.id,
+      userId: demoUser!.id,
       patient: "Patel, Anita",
       dob: "1975-07-14",
       payer: "Anthem",
@@ -162,7 +212,8 @@ export async function seedDatabase() {
     },
     {
       authId: "PA-E3D5N-FLMX",
-      userId: demoUser.id,
+      practiceId: demoPractice!.id,
+      userId: demoUser!.id,
       patient: "Brown, Michael",
       dob: "1988-12-03",
       payer: "Humana",
@@ -178,7 +229,8 @@ export async function seedDatabase() {
     },
     {
       authId: "PA-W6J4V-HNTQ",
-      userId: demoUser.id,
+      practiceId: demoPractice!.id,
+      userId: demoUser!.id,
       patient: "Garcia, Elena",
       dob: "1962-04-27",
       payer: "Molina Healthcare",

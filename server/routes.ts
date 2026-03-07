@@ -21,431 +21,362 @@ async function hashPassword(password: string): Promise<string> {
 
 async function comparePasswords(supplied: string, stored: string): Promise<boolean> {
   const [hashed, salt] = stored.split(".");
+  if (!hashed || !salt) return false;
   const buf = (await scryptAsync(supplied, salt, 64)) as Buffer;
   return timingSafeEqual(Buffer.from(hashed, "hex"), buf);
 }
 
 function requireAuth(req: Request, res: Response, next: NextFunction) {
-  if (!req.session.userId) {
-    return res.status(401).json({ message: "Not authenticated" });
-  }
+  if (!req.session.userId) return res.status(401).json({ message: "Not authenticated" });
+  next();
+}
+
+async function requireAdmin(req: Request, res: Response, next: NextFunction) {
+  if (!req.session.userId) return res.status(401).json({ message: "Not authenticated" });
+  const user = await storage.getUser(req.session.userId);
+  if (!user || (user.role !== "admin" && user.role !== "superadmin"))
+    return res.status(403).json({ message: "Admin access required" });
   next();
 }
 
 async function requireSuperAdmin(req: Request, res: Response, next: NextFunction) {
-  if (!req.session.userId) {
-    return res.status(401).json({ message: "Not authenticated" });
-  }
+  if (!req.session.userId) return res.status(401).json({ message: "Not authenticated" });
   const user = await storage.getUser(req.session.userId);
-  if (!user || user.role !== "superadmin") {
+  if (!user || user.role !== "superadmin")
     return res.status(403).json({ message: "Super admin access required" });
-  }
   next();
 }
 
 declare module "express-session" {
-  interface SessionData {
-    userId: string;
-  }
+  interface SessionData { userId: string; }
 }
 
-export async function registerRoutes(
-  httpServer: Server,
-  app: Express
-): Promise<Server> {
+export async function registerRoutes(httpServer: Server, app: Express): Promise<Server> {
   const PgSession = connectPgSimple(session);
-
   app.set("trust proxy", 1);
+  app.use(session({
+    store: new PgSession({ conString: process.env.DATABASE_URL, createTableIfMissing: true }),
+    secret: process.env.SESSION_SECRET!,
+    resave: false,
+    saveUninitialized: false,
+    cookie: { maxAge: 7*24*60*60*1000, httpOnly: true, secure: process.env.NODE_ENV==="production", sameSite: "lax" },
+  }));
 
-  app.use(
-    session({
-      store: new PgSession({
-        conString: process.env.DATABASE_URL,
-        createTableIfMissing: true,
-      }),
-      secret: process.env.SESSION_SECRET!,
-      resave: false,
-      saveUninitialized: false,
-      cookie: {
-        maxAge: 7 * 24 * 60 * 60 * 1000,
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-      },
-    })
-  );
-
+  // Google OAuth
   if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
-    const callbackURL = process.env.REPLIT_DOMAINS
-      ? `https://${process.env.REPLIT_DOMAINS.split(",")[0]}/api/auth/google/callback`
-      : "https://tmbds.com/api/auth/google/callback";
-
-    passport.use(
-      new GoogleStrategy(
-        {
-          clientID: process.env.GOOGLE_CLIENT_ID,
-          clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-          callbackURL,
-        },
-        async (_accessToken, _refreshToken, profile, done) => {
-          try {
-            const googleId = profile.id;
-            const email = profile.emails?.[0]?.value;
-            const firstName = profile.name?.givenName || "User";
-            const lastName = profile.name?.familyName || "";
-            const profileImageUrl = profile.photos?.[0]?.value;
-
-            let user = await storage.getUserByGoogleId(googleId);
-            if (user) {
-              return done(null, user);
-            }
-
-            if (email) {
-              user = await storage.getUserByEmail(email);
-              if (user) {
-                await storage.linkGoogleAccount(user.id, googleId, profileImageUrl);
-                const updated = await storage.getUser(user.id);
-                return done(null, updated!);
-              }
-            }
-
-            if (!email) {
-              return done(null, false, { message: "no_email" });
-            }
-
-            const randomPw = `google_${randomBytes(32).toString("hex")}`;
-            const hashedPw = await hashPassword(randomPw);
-
-            user = await storage.createGoogleUser({
-              googleId,
-              email,
-              firstName,
-              lastName,
-              profileImageUrl,
-              hashedPassword: hashedPw,
-            });
-            return done(null, user);
-          } catch (err) {
-            return done(err as Error);
+    const callbackURL = `${process.env.APP_URL || "https://app.track-med.com"}/api/auth/google/callback`;
+    passport.use(new GoogleStrategy(
+      { clientID: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET, callbackURL },
+      async (_at, _rt, profile, done) => {
+        try {
+          const googleId = profile.id;
+          const email = profile.emails?.[0]?.value;
+          const firstName = profile.name?.givenName || "User";
+          const lastName = profile.name?.familyName || "";
+          const profileImageUrl = profile.photos?.[0]?.value;
+          let user = await storage.getUserByGoogleId(googleId);
+          if (user) return done(null, user);
+          if (email) {
+            user = await storage.getUserByEmail(email);
+            if (user) { await storage.linkGoogleAccount(user.id, googleId, profileImageUrl); return done(null, (await storage.getUser(user.id))!); }
           }
-        }
-      )
-    );
-
-    passport.serializeUser((user: any, done) => {
-      done(null, user.id);
-    });
-
-    passport.deserializeUser(async (id: string, done) => {
-      try {
-        const user = await storage.getUser(id);
-        done(null, user || null);
-      } catch (err) {
-        done(err);
+          if (!email) return done(null, false, { message: "no_email" });
+          const practiceName = `${firstName}'s Practice`;
+          const practice = await storage.createPractice(practiceName, "temp");
+          const hashedPw = await hashPassword(`google_${randomBytes(32).toString("hex")}`);
+          user = await storage.createGoogleUser({ googleId, email, firstName, lastName, profileImageUrl, hashedPassword: hashedPw, practiceId: practice.id, practiceName });
+          await storage.updatePracticeOwner(practice.id, user.id);
+          return done(null, user);
+        } catch (err) { return done(err as Error); }
       }
-    });
-
+    ));
+    passport.serializeUser((user: any, done) => done(null, user.id));
+    passport.deserializeUser(async (id: string, done) => { try { done(null, await storage.getUser(id)||null); } catch(e) { done(e); } });
     app.use(passport.initialize());
     app.use(passport.session());
-
-    app.get(
-      "/api/auth/google",
-      passport.authenticate("google", { scope: ["profile", "email"] })
-    );
-
-    app.get(
-      "/api/auth/google/callback",
-      passport.authenticate("google", { failureRedirect: "/?error=google_auth_failed" }),
-      (req, res) => {
-        const user = req.user as any;
-        if (user?.id) {
-          req.session.userId = user.id;
-        }
-        res.redirect("/");
-      }
-    );
+    app.get("/api/auth/google", passport.authenticate("google", { scope: ["profile","email"] }));
+    app.get("/api/auth/google/callback", passport.authenticate("google", { failureRedirect: "/?error=google_auth_failed" }), (req, res) => {
+      const user = req.user as any;
+      if (user?.id) req.session.userId = user.id;
+      res.redirect("/");
+    });
   }
 
+  // Register
   app.post("/api/register", async (req, res) => {
     try {
       const { username, password, firstName, lastName, email, practiceName } = req.body;
-      if (!username || !password || !firstName || !lastName || !email || !practiceName) {
-        return res.status(400).json({ message: "All fields are required" });
-      }
-
-      const existingUsername = await storage.getUserByUsername(username);
-      if (existingUsername) {
-        return res.status(400).json({ message: "Username already taken" });
-      }
-
-      const existingEmail = await storage.getUserByEmail(email);
-      if (existingEmail) {
-        return res.status(400).json({ message: "An account with this email already exists" });
-      }
-
+      if (!username||!password||!firstName||!lastName||!email||!practiceName) return res.status(400).json({ message: "All fields are required" });
+      if (password.length < 8) return res.status(400).json({ message: "Password must be at least 8 characters" });
+      if (await storage.getUserByUsername(username)) return res.status(400).json({ message: "Username already taken" });
+      if (await storage.getUserByEmail(email.toLowerCase())) return res.status(400).json({ message: "Email already registered" });
       const hashedPassword = await hashPassword(password);
-      const user = await storage.createUser({
-        username,
-        password: hashedPassword,
-        firstName,
-        lastName,
-        email,
-        practiceName,
-      });
-
+      const practice = await storage.createPractice(practiceName, "temp");
+      const user = await storage.createUser({ username, password: hashedPassword, firstName, lastName, email: email.toLowerCase(), practiceName, practiceId: practice.id });
+      await storage.updatePracticeOwner(practice.id, user.id);
       const token = generateToken();
       await storage.createEmailVerification(user.id, token, getTokenExpiry(24));
-
-      try {
-        await sendVerificationEmail(email, firstName, token);
-      } catch (emailErr: any) {
-        console.error("Failed to send verification email:", emailErr.message);
-      }
-
+      try { await sendVerificationEmail(email.toLowerCase(), firstName, token); } catch(e: any) { console.error("Email err:", e.message); }
       const { password: _, ...safeUser } = user;
-      res.json({ ...safeUser, verificationEmailSent: true, requiresVerification: true });
-    } catch (e: any) {
-      res.status(500).json({ message: e.message });
-    }
+      res.status(201).json({ ...safeUser, practice, verificationEmailSent: true, requiresVerification: true });
+    } catch(e: any) { res.status(500).json({ message: e.message }); }
   });
 
+  // Login
   app.post("/api/login", async (req, res) => {
     try {
       const { username, password } = req.body;
-      if (!username || !password) {
-        return res.status(400).json({ message: "Username/email and password required" });
-      }
-
+      if (!username||!password) return res.status(400).json({ message: "Username/email and password required" });
       let user = await storage.getUserByUsername(username);
-      if (!user) {
-        user = await storage.getUserByEmail(username);
-      }
-      if (!user || !(await comparePasswords(password, user.password))) {
-        return res.status(401).json({ message: "Invalid credentials" });
-      }
-
-      if (!user.emailVerified) {
-        return res.status(403).json({
-          message: "Please verify your email before logging in. Check your inbox for a verification link.",
-          emailUnverified: true,
-          email: user.email,
-        });
-      }
-
+      if (!user) user = await storage.getUserByEmail(username.toLowerCase());
+      const hash = user ? user.password : "invalid.hash";
+      const valid = await comparePasswords(password, hash).catch(()=>false);
+      if (!user||!valid) return res.status(401).json({ message: "Invalid credentials" });
+      if (!user.emailVerified) return res.status(403).json({ message: "Please verify your email before logging in.", emailUnverified: true, email: user.email });
       req.session.userId = user.id;
+      const practice = await storage.getPractice(user.practiceId);
       const { password: _, ...safeUser } = user;
-      res.json(safeUser);
-    } catch (e: any) {
-      res.status(500).json({ message: e.message });
-    }
+      res.json({ ...safeUser, practice });
+    } catch(e: any) { res.status(500).json({ message: e.message }); }
   });
 
-  app.post("/api/logout", (req, res) => {
-    req.session.destroy(() => {
-      res.json({ ok: true });
-    });
-  });
+  app.post("/api/logout", (req, res) => { req.session.destroy(() => res.json({ ok: true })); });
 
+  // Email verification
   app.post("/api/verify-email", async (req, res) => {
     try {
       const { token } = req.body;
-      if (!token) return res.status(400).json({ message: "Token is required" });
-
-      const verification = await storage.getEmailVerification(token);
-      if (!verification) return res.status(400).json({ message: "Invalid verification link" });
-      if (verification.used) return res.status(400).json({ message: "This link has already been used" });
-      if (new Date() > verification.expiresAt) return res.status(400).json({ message: "This verification link has expired" });
-
-      await storage.setEmailVerified(verification.userId);
+      if (!token) return res.status(400).json({ message: "Token required" });
+      const v = await storage.getEmailVerification(token);
+      if (!v) return res.status(400).json({ message: "Invalid link" });
+      if (v.used) return res.status(400).json({ message: "Already used" });
+      if (new Date() > v.expiresAt) return res.status(400).json({ message: "Link expired" });
+      await storage.setEmailVerified(v.userId);
       await storage.markEmailVerificationUsed(token);
       res.json({ message: "Email verified successfully" });
-    } catch (e: any) {
-      res.status(500).json({ message: e.message });
-    }
+    } catch(e: any) { res.status(500).json({ message: e.message }); }
   });
 
   app.post("/api/resend-verification", async (req, res) => {
     try {
       const { email } = req.body;
-      if (!email) return res.status(400).json({ message: "Email is required" });
-
-      const user = await storage.getUserByEmail(email);
-      if (!user) return res.status(400).json({ message: "No account found with this email" });
-      if (user.emailVerified) return res.json({ message: "Email is already verified" });
-
+      const user = await storage.getUserByEmail(email?.toLowerCase());
+      if (!user) return res.status(400).json({ message: "No account found" });
+      if (user.emailVerified) return res.json({ message: "Already verified" });
       const token = generateToken();
       await storage.createEmailVerification(user.id, token, getTokenExpiry(24));
       await sendVerificationEmail(email, user.firstName, token);
       res.json({ message: "Verification email sent" });
-    } catch (e: any) {
-      res.status(500).json({ message: e.message });
-    }
+    } catch(e: any) { res.status(500).json({ message: e.message }); }
   });
 
+  // Password reset
   app.post("/api/forgot-password", async (req, res) => {
+    res.json({ message: "If an account with that email exists, a reset link has been sent." });
     try {
-      const { email } = req.body;
-      if (!email) return res.status(400).json({ message: "Email is required" });
-
-      const user = await storage.getUserByEmail(email);
-      if (!user) {
-        return res.json({ message: "If an account with that email exists, a reset link has been sent." });
-      }
-
+      const user = await storage.getUserByEmail(req.body.email?.toLowerCase());
+      if (!user) return;
       const token = generateToken();
-      await storage.createPasswordReset(email, token, getTokenExpiry(1));
-      await sendPasswordResetEmail(email, user.firstName, token);
-      res.json({ message: "If an account with that email exists, a reset link has been sent." });
-    } catch (e: any) {
-      res.status(500).json({ message: e.message });
-    }
+      await storage.createPasswordReset(user.email, token, getTokenExpiry(1));
+      await sendPasswordResetEmail(user.email, user.firstName, token);
+    } catch(e: any) { console.error("[forgot-pw]", e.message); }
   });
 
   app.post("/api/reset-password", async (req, res) => {
     try {
       const { token, password } = req.body;
-      if (!token || !password) return res.status(400).json({ message: "Token and new password are required" });
-      if (password.length < 6) return res.status(400).json({ message: "Password must be at least 6 characters" });
-
-      const resetRecord = await storage.getPasswordReset(token);
-      if (!resetRecord) return res.status(400).json({ message: "Invalid reset link" });
-      if (resetRecord.used) return res.status(400).json({ message: "This reset link has already been used" });
-      if (new Date() > resetRecord.expiresAt) return res.status(400).json({ message: "This reset link has expired" });
-
-      const user = await storage.getUserByEmail(resetRecord.email);
+      if (!token||!password) return res.status(400).json({ message: "Token and password required" });
+      if (password.length < 8) return res.status(400).json({ message: "Password too short" });
+      const r = await storage.getPasswordReset(token);
+      if (!r||r.used) return res.status(400).json({ message: "Invalid or used reset link" });
+      if (new Date() > r.expiresAt) return res.status(400).json({ message: "Link expired" });
+      const user = await storage.getUserByEmail(r.email);
       if (!user) return res.status(400).json({ message: "Account not found" });
-
-      const hashedPassword = await hashPassword(password);
-      await storage.updateUserPassword(user.id, hashedPassword);
+      await storage.updateUserPassword(user.id, await hashPassword(password));
       await storage.markPasswordResetUsed(token);
-      res.json({ message: "Password has been reset successfully" });
-    } catch (e: any) {
-      res.status(500).json({ message: e.message });
-    }
+      res.json({ message: "Password reset successfully" });
+    } catch(e: any) { res.status(500).json({ message: e.message }); }
   });
 
-  app.get("/api/user", async (req, res) => {
-    if (!req.session.userId) {
-      return res.status(401).json({ message: "Not authenticated" });
-    }
-    const user = await storage.getUser(req.session.userId);
-    if (!user) {
-      return res.status(401).json({ message: "User not found" });
-    }
-    const { password: _, ...safeUser } = user;
-    res.json(safeUser);
+  // ── PROTECTED ──────────────────────────────────────────────────────────────
+
+  // Current user
+  app.get("/api/user", requireAuth, async (req, res) => {
+    const user = await storage.getUser(req.session.userId!);
+    if (!user) return res.status(401).json({ message: "Not found" });
+    const { password: _, ...safe } = user;
+    res.json({ ...safe, practice: await storage.getPractice(user.practiceId) });
   });
 
+  // Authorizations — [TENANT] scoped to practiceId
   app.get("/api/authorizations", requireAuth, async (req, res) => {
-    const currentUser = await storage.getUser(req.session.userId!);
-    if (currentUser?.role === "superadmin") {
-      const auths = await storage.getAllAuthorizations();
-      return res.json(auths);
-    }
-    const auths = await storage.getAuthorizationsByUser(req.session.userId!);
-    res.json(auths);
+    try {
+      const user = await storage.getUser(req.session.userId!);
+      if (!user) return res.status(401).json({ message: "Not found" });
+      if (user.role === "superadmin") return res.json(await storage.getAllAuthorizations());
+      res.json(await storage.getAuthorizationsByPractice(user.practiceId));
+    } catch(e: any) { res.status(500).json({ message: e.message }); }
   });
 
   app.post("/api/authorizations", requireAuth, async (req, res) => {
     try {
+      const user = await storage.getUser(req.session.userId!);
+      if (!user) return res.status(401).json({ message: "Not found" });
       const parsed = insertAuthorizationSchema.safeParse(req.body);
-      if (!parsed.success) {
-        return res.status(400).json({ message: "Invalid authorization data", errors: parsed.error.errors });
-      }
-      const auth = await storage.createAuthorization(req.session.userId!, parsed.data);
-      res.json(auth);
-    } catch (e: any) {
-      res.status(500).json({ message: e.message });
-    }
+      if (!parsed.success) return res.status(400).json({ message: "Invalid data", errors: parsed.error.errors });
+      res.status(201).json(await storage.createAuthorization(user.practiceId, user.id, parsed.data));
+    } catch(e: any) { res.status(500).json({ message: e.message }); }
   });
 
   app.patch("/api/authorizations/:id/status", requireAuth, async (req, res) => {
     try {
+      const user = await storage.getUser(req.session.userId!);
+      if (!user) return res.status(401).json({ message: "Not found" });
       const { status } = req.body;
-      if (!["pending", "approved", "denied", "appealing", "info_requested"].includes(status)) {
+      if (!["pending","approved","denied","appealing","info_requested"].includes(status))
         return res.status(400).json({ message: "Invalid status" });
-      }
-      const existing = await storage.getAuthorization(req.params.id);
-      if (!existing) {
-        return res.status(404).json({ message: "Authorization not found" });
-      }
-      const currentUser = await storage.getUser(req.session.userId!);
-      if (existing.userId !== req.session.userId && currentUser?.role !== "superadmin") {
-        return res.status(403).json({ message: "Not authorized" });
-      }
-      const auth = await storage.updateAuthorizationStatus(req.params.id, status);
-      res.json(auth);
-    } catch (e: any) {
-      res.status(500).json({ message: e.message });
-    }
+      const updated = await storage.updateAuthorizationStatus(req.params.id, user.role==="superadmin"?"__super__":user.practiceId, status);
+      if (!updated) return res.status(404).json({ message: "Not found or access denied" });
+      res.json(updated);
+    } catch(e: any) { res.status(500).json({ message: e.message }); }
   });
 
-  app.get("/api/codes/cpt", requireAuth, async (req, res) => {
-    const q = req.query.q as string | undefined;
-    const category = req.query.category as string | undefined;
-    const codes = await storage.searchCptCodes(q, category);
-    res.json(codes);
-  });
-
-  app.get("/api/codes/icd", requireAuth, async (req, res) => {
-    const q = req.query.q as string | undefined;
-    const category = req.query.category as string | undefined;
-    const codes = await storage.searchIcdCodes(q, category);
-    res.json(codes);
-  });
-
-  app.get("/api/codes/pairs/:cptCode", requireAuth, async (req, res) => {
-    const icdCodes = await storage.getCodePairsForCpt(req.params.cptCode);
-    res.json(icdCodes);
-  });
-
-  app.get("/api/codes/categories", requireAuth, async (_req, res) => {
-    const [cptCategories, icdCategories] = await Promise.all([
-      storage.getCptCategories(),
-      storage.getIcdCategories(),
-    ]);
-    res.json({ cpt: cptCategories, icd: icdCategories });
-  });
-
-  app.get("/api/admin/users", requireSuperAdmin, async (_req, res) => {
-    const allUsers = await storage.getAllUsers();
-    const safeUsers = allUsers.map(({ password: _, ...u }) => u);
-    res.json(safeUsers);
-  });
-
-  app.get("/api/admin/authorizations", requireSuperAdmin, async (_req, res) => {
-    const allAuths = await storage.getAllAuthorizations();
-    res.json(allAuths);
-  });
-
-  app.post("/api/ai/suggest-codes", requireAuth, async (req, res) => {
+  app.delete("/api/authorizations/:id", requireAuth, async (req, res) => {
     try {
-      const { patientDescription, age, payer } = req.body;
-      const suggestion = await suggestMedicalCodes(patientDescription, age, payer);
-      res.json(suggestion);
-    } catch (e: any) {
-      res.status(500).json({ message: e.message });
-    }
+      const user = await storage.getUser(req.session.userId!);
+      if (!user) return res.status(401).json({ message: "Not found" });
+      const deleted = await storage.deleteAuthorization(req.params.id, user.practiceId);
+      if (!deleted) return res.status(404).json({ message: "Not found or access denied" });
+      res.json({ deleted: true });
+    } catch(e: any) { res.status(500).json({ message: e.message }); }
+  });
+
+  // Analytics — [TENANT]
+  app.get("/api/analytics", requireAuth, async (req, res) => {
+    try {
+      const user = await storage.getUser(req.session.userId!);
+      if (!user) return res.status(401).json({ message: "Not found" });
+      res.json(await storage.getAnalyticsByPractice(user.practiceId));
+    } catch(e: any) { res.status(500).json({ message: e.message }); }
+  });
+
+  // Practice
+  app.get("/api/practice", requireAuth, async (req, res) => {
+    const user = await storage.getUser(req.session.userId!);
+    if (!user) return res.status(401).json({ message: "Not found" });
+    res.json(await storage.getPractice(user.practiceId));
+  });
+
+  // Team — [TENANT]
+  app.get("/api/team", requireAuth, async (req, res) => {
+    const user = await storage.getUser(req.session.userId!);
+    if (!user) return res.status(401).json({ message: "Not found" });
+    const members = await storage.getUsersByPractice(user.practiceId);
+    res.json(members.map(({ password: _, ...u }) => u));
+  });
+
+  app.post("/api/team/invite", requireAdmin, async (req, res) => {
+    try {
+      const inviter = await storage.getUser(req.session.userId!);
+      if (!inviter) return res.status(401).json({ message: "Not found" });
+      const { email, firstName, lastName, role } = req.body;
+      if (!email||!firstName||!role) return res.status(400).json({ message: "email, firstName, role required" });
+      const emailLower = email.toLowerCase();
+      if (await storage.getUserByEmail(emailLower)) return res.status(400).json({ message: "Email already registered" });
+      const tempPw = randomBytes(8).toString("hex");
+      const practice = await storage.getPractice(inviter.practiceId);
+      const newUser = await storage.createUser({
+        username: `${emailLower.split("@")[0]}_${Date.now().toString(36)}`,
+        password: await hashPassword(tempPw),
+        firstName, lastName: lastName||"", email: emailLower,
+        practiceName: practice?.name||inviter.practiceName,
+        practiceId: inviter.practiceId,
+      });
+      const appUrl = process.env.APP_URL || "https://app.track-med.com";
+      const { password: _, ...safe } = newUser;
+      res.status(201).json({ ...safe, inviteUrl: `${appUrl}/accept-invite?email=${encodeURIComponent(emailLower)}&temp=${tempPw}` });
+    } catch(e: any) { res.status(500).json({ message: e.message }); }
+  });
+
+  app.post("/api/users/invite", requireAdmin, async (req, res) => { req.url="/api/team/invite"; app.handle(req,res); });
+
+  app.delete("/api/team/:userId", requireAdmin, async (req, res) => {
+    try {
+      const admin = await storage.getUser(req.session.userId!);
+      if (!admin) return res.status(401).json({ message: "Not found" });
+      if (req.params.userId === admin.id) return res.status(400).json({ message: "Cannot remove yourself" });
+      const removed = await storage.removeUserFromPractice(req.params.userId, admin.practiceId);
+      if (!removed) return res.status(404).json({ message: "User not found in your practice" });
+      res.json({ removed: true });
+    } catch(e: any) { res.status(500).json({ message: e.message }); }
+  });
+
+  // Billing
+  app.get("/api/billing/plan", requireAuth, async (req, res) => {
+    const user = await storage.getUser(req.session.userId!);
+    if (!user) return res.status(401).json({ message: "Not found" });
+    res.json({ plan: (await storage.getPractice(user.practiceId))?.plan||"trial", practiceId: user.practiceId });
+  });
+
+  app.post("/api/billing/checkout", requireAuth, (req, res) => {
+    const prices: Record<string,string> = { starter:"$297/mo", professional:"$497/mo", enterprise:"$997/mo" };
+    if (!prices[req.body.plan]) return res.status(400).json({ message: "Invalid plan" });
+    res.json({ url: "https://stripe.com", plan: req.body.plan, price: prices[req.body.plan] });
+  });
+
+  app.post("/api/webhooks/stripe", (req, res) => res.json({ received: true }));
+
+  // Medical codes
+  app.get("/api/codes/cpt", requireAuth, async (req, res) => res.json(await storage.searchCptCodes(req.query.q as string, req.query.category as string)));
+  app.get("/api/codes/icd", requireAuth, async (req, res) => res.json(await storage.searchIcdCodes(req.query.q as string, req.query.category as string)));
+  app.get("/api/codes/pairs/:cptCode", requireAuth, async (req, res) => res.json(await storage.getCodePairsForCpt(req.params.cptCode)));
+  app.get("/api/codes/categories", requireAuth, async (_req, res) => {
+    const [cpt, icd] = await Promise.all([storage.getCptCategories(), storage.getIcdCategories()]);
+    res.json({ cpt, icd });
+  });
+
+  // AI — all protected
+  app.post("/api/ai/suggest-codes", requireAuth, async (req, res) => {
+    try { res.json(await suggestMedicalCodes(req.body.patientDescription, req.body.age, req.body.payer)); }
+    catch(e: any) { res.status(500).json({ message: e.message }); }
   });
 
   app.post("/api/ai/analyze-risk", requireAuth, async (req, res) => {
     try {
       const { payer, cptCode, cptDescription, icdCode, icdDescription, patientAge, clinicalNotes } = req.body;
-      const analysis = await analyzeRiskAI(payer, cptCode, cptDescription, icdCode, icdDescription, patientAge, clinicalNotes);
-      res.json(analysis);
-    } catch (e: any) {
-      res.status(500).json({ message: e.message });
-    }
+      res.json(await analyzeRiskAI(payer, cptCode, cptDescription, icdCode, icdDescription, patientAge, clinicalNotes));
+    } catch(e: any) { res.status(500).json({ message: e.message }); }
   });
 
   app.post("/api/ai/generate-appeal", requireAuth, async (req, res) => {
     try {
       const { patientName, patientDOB, payer, cptCode, cptDescription, icdCode, icdDescription, physician, clinicalNotes, denialReason, urgency } = req.body;
-      const letter = await generateAppealLetterAI(patientName, patientDOB, payer, cptCode, cptDescription, icdCode, icdDescription, physician, clinicalNotes, denialReason, urgency);
-      res.json({ letter });
-    } catch (e: any) {
-      res.status(500).json({ message: e.message });
-    }
+      res.json({ letter: await generateAppealLetterAI(patientName, patientDOB, payer, cptCode, cptDescription, icdCode, icdDescription, physician, clinicalNotes, denialReason, urgency) });
+    } catch(e: any) { res.status(500).json({ message: e.message }); }
+  });
+
+  // Super admin
+  app.get("/api/admin/users", requireSuperAdmin, async (_req, res) => {
+    res.json((await storage.getAllUsers()).map(({ password: _, ...u }) => u));
+  });
+
+  app.get("/api/admin/authorizations", requireSuperAdmin, async (_req, res) => res.json(await storage.getAllAuthorizations()));
+
+  app.get("/api/admin/practices", requireSuperAdmin, async (_req, res) => {
+    const [ps, us, as_] = await Promise.all([storage.getAllPractices(), storage.getAllUsers(), storage.getAllAuthorizations()]);
+    res.json(ps.map(p => ({ ...p, ownerEmail: us.find(u => u.id===p.ownerId)?.email, memberCount: us.filter(u => u.practiceId===p.id).length, authCount: as_.filter(a => a.practiceId===p.id).length })));
+  });
+
+  app.patch("/api/admin/practices/:id/plan", requireSuperAdmin, async (req, res) => {
+    if (!["trial","starter","professional","enterprise"].includes(req.body.plan)) return res.status(400).json({ message: "Invalid plan" });
+    await storage.updatePracticePlan(req.params.id, req.body.plan);
+    res.json({ updated: true });
+  });
+
+  app.get("/api/admin/stats", requireSuperAdmin, async (_req, res) => {
+    const [ps, us, as_] = await Promise.all([storage.getAllPractices(), storage.getAllUsers(), storage.getAllAuthorizations()]);
+    const s=ps.filter(p=>p.plan==="starter").length, p=ps.filter(p=>p.plan==="professional").length, e=ps.filter(p=>p.plan==="enterprise").length;
+    res.json({ totalPractices:ps.length, totalUsers:us.length, totalAuths:as_.length, activeSubs:s+p+e, trialCount:ps.filter(p=>p.plan==="trial").length, starterCount:s, proCount:p, entCount:e, mrr:s*297+p*497+e*997 });
   });
 
   return httpServer;
