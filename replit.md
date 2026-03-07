@@ -64,6 +64,19 @@ MedAuth helps medical practices manage prior authorization requests with payer i
 - Frontend uses useCptCodes, useIcdCodes, useCodePairs, useCodeCategories hooks
 - New Auth page has searchable code selectors with auto-suggestion of ICD codes based on selected CPT
 
+## AI-Powered Automation (OpenAI Integration)
+- **POST /api/ai/suggest-codes** — AI auto-completes form based on patient description
+  - Input: patientDescription, age (optional), payer (optional)
+  - Output: CPT code, ICD codes, descriptions, and clinical justification
+- **POST /api/ai/analyze-risk** — AI-driven denial risk assessment
+  - Input: payer, CPT code, ICD code, descriptions, clinical notes (optional)
+  - Output: Risk score (0-100), risk level, denial likelihood, specific denial reasons, recommendations
+- **POST /api/ai/generate-appeal** — AI-generated professional appeal letters
+  - Input: patient info, codes, clinical notes, denial reason, urgency
+  - Output: Personalized appeal letter with medical evidence and clinical justification
+- All AI endpoints require authentication
+- Uses Claude (via OpenAI integration) for medical expertise and natural language generation
+
 ## Design
 - Dark navy sidebar with blue accent colors
 - Medical/healthcare professional theme

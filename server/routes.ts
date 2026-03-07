@@ -6,6 +6,7 @@ import { scrypt, randomBytes, timingSafeEqual } from "crypto";
 import { promisify } from "util";
 import { insertAuthorizationSchema } from "@shared/schema";
 import connectPgSimple from "connect-pg-simple";
+import { suggestMedicalCodes, analyzeRiskAI, generateAppealLetterAI } from "./ai";
 
 const scryptAsync = promisify(scrypt);
 
@@ -227,6 +228,36 @@ export async function registerRoutes(
   app.get("/api/admin/authorizations", requireSuperAdmin, async (_req, res) => {
     const allAuths = await storage.getAllAuthorizations();
     res.json(allAuths);
+  });
+
+  app.post("/api/ai/suggest-codes", requireAuth, async (req, res) => {
+    try {
+      const { patientDescription, age, payer } = req.body;
+      const suggestion = await suggestMedicalCodes(patientDescription, age, payer);
+      res.json(suggestion);
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  app.post("/api/ai/analyze-risk", requireAuth, async (req, res) => {
+    try {
+      const { payer, cptCode, cptDescription, icdCode, icdDescription, patientAge, clinicalNotes } = req.body;
+      const analysis = await analyzeRiskAI(payer, cptCode, cptDescription, icdCode, icdDescription, patientAge, clinicalNotes);
+      res.json(analysis);
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  app.post("/api/ai/generate-appeal", requireAuth, async (req, res) => {
+    try {
+      const { patientName, patientDOB, payer, cptCode, cptDescription, icdCode, icdDescription, physician, clinicalNotes, denialReason, urgency } = req.body;
+      const letter = await generateAppealLetterAI(patientName, patientDOB, payer, cptCode, cptDescription, icdCode, icdDescription, physician, clinicalNotes, denialReason, urgency);
+      res.json({ letter });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
   });
 
   return httpServer;
