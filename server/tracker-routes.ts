@@ -114,10 +114,21 @@ export function registerTrackerRoutes(app: Express) {
     }
   });
 
-  // ── Analytics read endpoints (protected — admin only) ──────────────────────
+  // ── Auth guard: only superadmin can view analytics ─────────────────────────
+  function requireSuperAdmin(req: any, res: any, next: any) {
+    if (!req.isAuthenticated?.() || !req.user) {
+      return res.status(401).json({ message: "Not authenticated" });
+    }
+    if (req.user.role !== "superadmin") {
+      return res.status(403).json({ message: "Forbidden — superadmin only" });
+    }
+    next();
+  }
+
+  // ── Analytics read endpoints (protected — superadmin only) ─────────────────
 
   // GET /api/admin/analytics/visitors — recent visitors + stats
-  app.get("/api/admin/analytics/visitors", async (req, res) => {
+  app.get("/api/admin/analytics/visitors", requireSuperAdmin, async (req, res) => {
     try {
       const limit  = Math.min(Number(req.query.limit) || 100, 500);
       const since  = req.query.since ? new Date(req.query.since as string) : new Date(Date.now() - 30*86400000);
@@ -177,7 +188,7 @@ export function registerTrackerRoutes(app: Express) {
   });
 
   // GET /api/admin/analytics/searches — search queries + top terms
-  app.get("/api/admin/analytics/searches", async (req, res) => {
+  app.get("/api/admin/analytics/searches", requireSuperAdmin, async (req, res) => {
     try {
       const limit = Math.min(Number(req.query.limit) || 100, 500);
       const since = req.query.since ? new Date(req.query.since as string) : new Date(Date.now() - 30*86400000);
@@ -217,7 +228,7 @@ export function registerTrackerRoutes(app: Express) {
   });
 
   // ── Hourly trend (last 24h) ────────────────────────────────────────────────
-  app.get("/api/admin/analytics/trend", async (_req, res) => {
+  app.get("/api/admin/analytics/trend", requireSuperAdmin, async (_req, res) => {
     try {
       const since = new Date(Date.now() - 24*3600000);
       const rows = await db.select().from(pageVisits).where(gte(pageVisits.ts, since));
