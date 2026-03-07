@@ -6,6 +6,8 @@ import { scrypt, randomBytes, timingSafeEqual } from "crypto";
 import { promisify } from "util";
 import { insertAuthorizationSchema } from "@shared/schema";
 import connectPgSimple from "connect-pg-simple";
+import passport from "passport";
+import { Strategy as GoogleStrategy } from "passport-google-oauth20";
 import { suggestMedicalCodes, analyzeRiskAI, generateAppealLetterAI } from "./ai";
 import { sendVerificationEmail, sendPasswordResetEmail, generateToken, getTokenExpiry } from "./email";
 
@@ -72,6 +74,97 @@ export async function registerRoutes(
       },
     })
   );
+
+  if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
+    const callbackURL = process.env.REPLIT_DOMAINS
+      ? `https://${process.env.REPLIT_DOMAINS.split(",")[0]}/api/auth/google/callback`
+      : "https://tmbds.com/api/auth/google/callback";
+
+    passport.use(
+      new GoogleStrategy(
+        {
+          clientID: process.env.GOOGLE_CLIENT_ID,
+          clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+          callbackURL,
+        },
+        async (_accessToken, _refreshToken, profile, done) => {
+          try {
+            const googleId = profile.id;
+            const email = profile.emails?.[0]?.value;
+            const firstName = profile.name?.givenName || "User";
+            const lastName = profile.name?.familyName || "";
+            const profileImageUrl = profile.photos?.[0]?.value;
+
+            let user = await storage.getUserByGoogleId(googleId);
+            if (user) {
+              return done(null, user);
+            }
+
+            if (email) {
+              user = await storage.getUserByEmail(email);
+              if (user) {
+                await storage.linkGoogleAccount(user.id, googleId, profileImageUrl);
+                const updated = await storage.getUser(user.id);
+                return done(null, updated!);
+              }
+            }
+
+            if (!email) {
+              return done(null, false, { message: "no_email" });
+            }
+
+            const randomPw = `google_${randomBytes(32).toString("hex")}`;
+            const hashedPw = await hashPassword(randomPw);
+
+            user = await storage.createGoogleUser({
+              googleId,
+              email,
+              firstName,
+              lastName,
+              profileImageUrl,
+              hashedPassword: hashedPw,
+            });
+            return done(null, user);
+          } catch (err) {
+            return done(err as Error);
+          }
+        }
+      )
+    );
+
+    passport.serializeUser((user: any, done) => {
+      done(null, user.id);
+    });
+
+    passport.deserializeUser(async (id: string, done) => {
+      try {
+        const user = await storage.getUser(id);
+        done(null, user || null);
+      } catch (err) {
+        done(err);
+      }
+    });
+
+    app.use(passport.initialize());
+    app.use(passport.session());
+
+    app.get(
+      "/api/auth/google",
+      passport.authenticate("google", { scope: ["profile", "email"] })
+    );
+
+    app.get(
+      "/api/auth/google/callback",
+      passport.authenticate("google", { failureRedirect: "/?error=google_auth_failed" }),
+      (req, res) => {
+        const user = req.user as any;
+        if (user?.id) {
+          req.session.userId = user.id;
+        }
+        res.redirect("/");
+      }
+    );
+  }
 
   app.post("/api/register", async (req, res) => {
     try {

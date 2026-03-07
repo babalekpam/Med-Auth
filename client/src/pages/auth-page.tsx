@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Shield, FileCheck, Activity, ArrowRight, Loader2 } from "lucide-react";
+import { SiGoogle } from "react-icons/si";
 
 export default function AuthPage() {
   const [isLogin, setIsLogin] = useState(true);
@@ -166,6 +167,20 @@ export default function AuthPage() {
                       Forgot your password?
                     </a>
                   </div>
+                  <div className="relative my-4">
+                    <div className="absolute inset-0 flex items-center">
+                      <span className="w-full border-t" />
+                    </div>
+                    <div className="relative flex justify-center text-xs uppercase">
+                      <span className="bg-card px-2 text-muted-foreground">or</span>
+                    </div>
+                  </div>
+                  <a href="/api/auth/google" data-testid="button-google-login">
+                    <Button type="button" variant="outline" className="w-full gap-2">
+                      <SiGoogle className="w-4 h-4" />
+                      Sign in with Google
+                    </Button>
+                  </a>
                 </form>
               ) : (
                 <form onSubmit={handleRegister} className="space-y-4">
@@ -237,6 +252,20 @@ export default function AuthPage() {
                   <Button type="submit" className="w-full" disabled={loading} data-testid="button-register">
                     {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <>Create Account <ArrowRight className="w-4 h-4 ml-2" /></>}
                   </Button>
+                  <div className="relative my-4">
+                    <div className="absolute inset-0 flex items-center">
+                      <span className="w-full border-t" />
+                    </div>
+                    <div className="relative flex justify-center text-xs uppercase">
+                      <span className="bg-card px-2 text-muted-foreground">or</span>
+                    </div>
+                  </div>
+                  <a href="/api/auth/google" data-testid="button-google-register">
+                    <Button type="button" variant="outline" className="w-full gap-2">
+                      <SiGoogle className="w-4 h-4" />
+                      Sign up with Google
+                    </Button>
+                  </a>
                 </form>
               )}
 

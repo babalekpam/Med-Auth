@@ -55,10 +55,19 @@ MedAuth helps medical practices manage prior authorization requests with payer i
 - Users table has `emailVerified` boolean field
 - Professional HTML email templates with ARGILETTE branding
 
+## Google OAuth
+- Users can sign in/sign up with Google (passport-google-oauth20)
+- Google OAuth routes: GET /api/auth/google (initiate), GET /api/auth/google/callback (callback)
+- On first Google login: creates new user with auto-generated username, email verified automatically
+- If Google email matches existing account: links Google ID to existing account
+- Users table has `googleId` and `profileImageUrl` fields
+- Env vars: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
+- Callback URLs configured for both dev (replit.dev) and prod (tmbds.com)
+
 ## Accounts
 - Demo user: `demo` / `demo123` (email verified)
 - Super admin: `abel@argilette.com` / password via SUPER_ADMIN_PASSWORD env var (role: superadmin, email verified)
-- Login supports both username and email
+- Login supports username, email, and Google OAuth
 
 ## Super Admin Features
 - Owner Portal page with platform-wide stats, user list, and all authorizations

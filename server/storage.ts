@@ -42,6 +42,9 @@ export interface IStorage {
   getPasswordReset(token: string): Promise<{ email: string; expiresAt: Date; used: boolean } | undefined>;
   markPasswordResetUsed(token: string): Promise<void>;
   updateUserPassword(userId: string, hashedPassword: string): Promise<void>;
+  getUserByGoogleId(googleId: string): Promise<User | undefined>;
+  createGoogleUser(data: { googleId: string; email: string; firstName: string; lastName: string; profileImageUrl?: string; hashedPassword: string }): Promise<User>;
+  linkGoogleAccount(userId: string, googleId: string, profileImageUrl?: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -196,6 +199,35 @@ export class DatabaseStorage implements IStorage {
 
   async updateUserPassword(userId: string, hashedPassword: string): Promise<void> {
     await db.update(users).set({ password: hashedPassword }).where(eq(users.id, userId));
+  }
+
+  async getUserByGoogleId(googleId: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.googleId, googleId));
+    return user;
+  }
+
+  async createGoogleUser(data: { googleId: string; email: string; firstName: string; lastName: string; profileImageUrl?: string; hashedPassword: string }): Promise<User> {
+    const randomUsername = `g_${data.email.split("@")[0]}_${Date.now().toString(36)}`;
+    const [user] = await db.insert(users).values({
+      username: randomUsername,
+      password: data.hashedPassword,
+      firstName: data.firstName,
+      lastName: data.lastName,
+      email: data.email,
+      practiceName: "My Practice",
+      emailVerified: true,
+      googleId: data.googleId,
+      profileImageUrl: data.profileImageUrl || null,
+    }).returning();
+    return user;
+  }
+
+  async linkGoogleAccount(userId: string, googleId: string, profileImageUrl?: string): Promise<void> {
+    await db.update(users).set({
+      googleId,
+      profileImageUrl: profileImageUrl || undefined,
+      emailVerified: true,
+    }).where(eq(users.id, userId));
   }
 }
 

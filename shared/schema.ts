@@ -13,6 +13,8 @@ export const users = pgTable("users", {
   role: text("role").notNull().default("admin"),
   practiceName: text("practice_name").notNull(),
   emailVerified: boolean("email_verified").notNull().default(false),
+  googleId: text("google_id").unique(),
+  profileImageUrl: text("profile_image_url"),
 });
 
 export const authorizations = pgTable("authorizations", {
