@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Shield, FileCheck, Activity, ArrowRight, Loader2 } from "lucide-react";
 import { SiGoogle } from "react-icons/si";
+import logoImg from "@assets/image_1772893450058.png";
 
 export default function AuthPage() {
   const [isLogin, setIsLogin] = useState(true);
@@ -70,9 +71,7 @@ export default function AuthPage() {
         <div className="absolute inset-0 opacity-5" style={{ backgroundImage: "radial-gradient(circle at 20% 50%, white 1px, transparent 1px)", backgroundSize: "30px 30px" }} />
         <div className="relative z-10">
           <div className="flex items-center gap-3 mb-2">
-            <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-[hsl(207,90%,40%)] to-[hsl(207,90%,55%)] flex items-center justify-center">
-              <span className="text-white font-extrabold text-lg">A</span>
-            </div>
+            <img src={logoImg} alt="ARGILETTE" className="w-10 h-10 rounded-lg object-cover" />
             <div>
               <h1 className="text-white font-extrabold text-xl tracking-wide">ARGILETTE</h1>
               <p className="text-white/50 text-xs tracking-[0.15em] -mt-0.5">MEDAUTH</p>
@@ -117,9 +116,7 @@ export default function AuthPage() {
       <div className="flex-1 flex items-center justify-center p-6 bg-background">
         <div className="w-full max-w-md">
           <div className="lg:hidden flex items-center gap-3 mb-8 justify-center">
-            <div className="w-9 h-9 rounded-lg bg-primary flex items-center justify-center">
-              <span className="text-primary-foreground font-extrabold text-base">A</span>
-            </div>
+            <img src={logoImg} alt="ARGILETTE" className="w-9 h-9 rounded-lg object-cover" />
             <div>
               <h1 className="font-extrabold text-lg tracking-wide">ARGILETTE MEDAUTH</h1>
             </div>

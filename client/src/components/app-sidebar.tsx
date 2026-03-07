@@ -31,6 +31,7 @@ import {
   Crown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import logoImg from "@assets/image_1772893450058.png";
 
 const NAV_ITEMS = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
@@ -62,9 +63,7 @@ export function AppSidebar() {
       <SidebarHeader className="p-4">
         <Link href="/">
           <div className="flex items-center gap-2.5 cursor-pointer" data-testid="link-home">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-sidebar-primary/80 to-sidebar-primary flex items-center justify-center flex-shrink-0">
-              <span className="text-white font-extrabold text-sm">A</span>
-            </div>
+            <img src={logoImg} alt="ARGILETTE" className="w-8 h-8 rounded-lg object-cover flex-shrink-0" />
             <div className="min-w-0">
               <h1 className="text-sidebar-foreground font-extrabold text-sm tracking-wide leading-tight">ARGILETTE</h1>
               <p className="text-sidebar-foreground/40 text-[10px] tracking-[0.12em] leading-tight">MEDAUTH</p>

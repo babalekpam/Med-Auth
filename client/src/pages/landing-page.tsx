@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import logoImg from "@assets/image_1772893450058.png";
 import {
   Shield,
   FileCheck,
@@ -382,9 +383,7 @@ export default function LandingPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-[hsl(207,90%,35%)] to-[hsl(207,90%,55%)] flex items-center justify-center shadow-lg shadow-primary/20">
-                <span className="text-white font-extrabold text-base">A</span>
-              </div>
+              <img src={logoImg} alt="ARGILETTE" className="w-9 h-9 rounded-lg object-cover shadow-lg shadow-primary/20" />
               <div>
                 <h1 className="font-extrabold text-sm tracking-wide text-foreground">ARGILETTE</h1>
                 <p className="text-muted-foreground text-[10px] tracking-[0.15em] -mt-0.5">MEDAUTH</p>
@@ -933,9 +932,7 @@ export default function LandingPage() {
           <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-5 gap-8 lg:gap-12 mb-12">
             <div className="col-span-2 sm:col-span-2 lg:col-span-2 space-y-4">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-[hsl(207,90%,35%)] to-[hsl(207,90%,55%)] flex items-center justify-center shadow-md">
-                  <span className="text-white font-extrabold text-sm">A</span>
-                </div>
+                <img src={logoImg} alt="ARGILETTE" className="w-9 h-9 rounded-lg object-cover shadow-md" />
                 <div>
                   <p className="font-extrabold text-sm tracking-wide text-foreground">ARGILETTE</p>
                   <p className="text-muted-foreground text-[10px] tracking-[0.12em] -mt-0.5">MEDAUTH</p>
