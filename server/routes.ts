@@ -10,6 +10,7 @@ import passport from "passport";
 import { Strategy as GoogleStrategy } from "passport-google-oauth20";
 import { suggestMedicalCodes, analyzeRiskAI, generateAppealLetterAI } from "./ai";
 import { sendVerificationEmail, sendPasswordResetEmail, generateToken, getTokenExpiry } from "./email";
+import { createCheckoutSession, cancelSubscription, createPortalSession, handleWebhook } from "./stripe";
 
 const scryptAsync = promisify(scrypt);
 
@@ -324,14 +325,27 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       if (!user) return res.status(401).json({ message: "Not found" });
       const validPlans = ["starter", "professional", "enterprise"];
       if (!validPlans.includes(req.body.plan)) return res.status(400).json({ message: "Invalid plan" });
+
       const practice = await storage.getPractice(user.practiceId);
       if (!practice) return res.status(404).json({ message: "Practice not found" });
-      const planOrder = { trial: 0, starter: 1, professional: 2, enterprise: 3 } as Record<string, number>;
+      const planOrder: Record<string, number> = { trial: 0, starter: 1, professional: 2, enterprise: 3 };
       if ((planOrder[req.body.plan] || 0) <= (planOrder[practice.plan] || 0)) {
         return res.status(400).json({ message: "Can only upgrade to a higher plan" });
       }
-      await storage.updatePracticePlan(user.practiceId, req.body.plan);
-      res.json({ success: true, plan: req.body.plan });
+
+      const appUrl = process.env.APP_URL || `https://${req.headers.host}`;
+      const result = await createCheckoutSession(
+        user.practiceId,
+        req.body.plan,
+        user.email,
+        `${appUrl}/billing?success=true&plan=${req.body.plan}`,
+        `${appUrl}/billing?cancelled=true`,
+      );
+
+      if (result === "upgraded") {
+        return res.json({ success: true, plan: req.body.plan, upgraded: true });
+      }
+      res.json({ success: true, url: result });
     } catch (e: any) { res.status(500).json({ message: e.message }); }
   });
 
@@ -342,12 +356,37 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       const practice = await storage.getPractice(user.practiceId);
       if (!practice) return res.status(404).json({ message: "Practice not found" });
       if (practice.plan === "trial") return res.status(400).json({ message: "Already on free trial" });
-      await storage.updatePracticePlan(user.practiceId, "trial");
+      await cancelSubscription(user.practiceId);
       res.json({ success: true, plan: "trial" });
     } catch (e: any) { res.status(500).json({ message: e.message }); }
   });
 
-  app.post("/api/webhooks/stripe", (req, res) => res.json({ received: true }));
+  app.post("/api/billing/portal", requireAuth, async (req, res) => {
+    try {
+      const user = await storage.getUser(req.session.userId!);
+      if (!user) return res.status(401).json({ message: "Not found" });
+      const appUrl = process.env.APP_URL || `https://${req.headers.host}`;
+      const url = await createPortalSession(user.practiceId, `${appUrl}/billing`);
+      res.json({ url });
+    } catch (e: any) { res.status(500).json({ message: e.message }); }
+  });
+
+  app.post("/api/webhooks/stripe", async (req, res) => {
+    const sig = req.headers["stripe-signature"];
+    const secret = process.env.STRIPE_WEBHOOK_SECRET;
+    if (!sig || !secret) {
+      return res.status(400).json({ message: "Missing signature or webhook secret" });
+    }
+    try {
+      const rawBody = (req as any).rawBody as Buffer;
+      if (!rawBody) return res.status(400).json({ message: "Missing raw body for signature verification" });
+      await handleWebhook(rawBody, sig as string, secret);
+      res.json({ received: true });
+    } catch (e: any) {
+      console.error("Stripe webhook error:", e.message);
+      res.status(400).json({ message: e.message });
+    }
+  });
 
   // Medical codes
   app.get("/api/codes/cpt", requireAuth, async (req, res) => res.json(await storage.searchCptCodes(req.query.q as string, req.query.category as string)));

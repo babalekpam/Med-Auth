@@ -72,11 +72,24 @@ MedAuth helps medical practices manage prior authorization requests with payer i
 - PostgreSQL via Drizzle ORM
 - Tables: practices, users, authorizations, cpt_codes, icd_codes, code_pairs, email_verifications, password_resets, session
 
+## Stripe Integration
+- Real Stripe Checkout for subscription payments
+- Plans: Starter ($297/mo), Professional ($497/mo), Enterprise ($997/mo)
+- POST /api/billing/upgrade → creates Stripe Checkout session → redirects to Stripe
+- POST /api/billing/cancel → cancels Stripe subscription → downgrades to trial
+- POST /api/billing/portal → opens Stripe Customer Portal for billing management
+- POST /api/webhooks/stripe → handles Stripe webhook events (checkout.session.completed, subscription.updated/deleted)
+- practices table has stripe_customer_id and stripe_subscription_id columns
+- server/stripe.ts — Stripe SDK integration module
+- STRIPE_WEBHOOK_SECRET needed for production webhook verification
+
 ## Environment Variables
 - DATABASE_URL - PostgreSQL connection string
 - SESSION_SECRET - Session encryption key
 - ANTHROPIC_API_KEY - Anthropic Claude API key (AI features)
 - RESEND_API_KEY - Resend email API key
+- STRIPE_SECRET_KEY - Stripe Live secret key (billing)
+- STRIPE_WEBHOOK_SECRET - Stripe webhook endpoint secret (optional, for production webhooks)
 - GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET - Google OAuth
 - SUPER_ADMIN_PASSWORD - abel@argilette.com password
 - APP_URL - Production URL (e.g., https://tmbds.com)

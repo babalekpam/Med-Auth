@@ -20,6 +20,8 @@ export interface IStorage {
   getPractice(id: string): Promise<Practice | undefined>;
   getPracticeByOwner(ownerId: string): Promise<Practice | undefined>;
   updatePracticePlan(id: string, plan: string): Promise<void>;
+  updatePracticeStripe(id: string, stripeCustomerId: string, stripeSubscriptionId: string): Promise<void>;
+  getPracticeByStripeCustomerId(customerId: string): Promise<Practice | undefined>;
   updatePracticeOwner(id: string, ownerId: string): Promise<void>;
   updatePracticeSettings(id: string, updates: Partial<{ name: string; settings: any }>): Promise<void>;
   getAllPractices(): Promise<Practice[]>;
@@ -94,6 +96,15 @@ export class DatabaseStorage implements IStorage {
 
   async updatePracticePlan(id: string, plan: string): Promise<void> {
     await db.update(practices).set({ plan }).where(eq(practices.id, id));
+  }
+
+  async updatePracticeStripe(id: string, stripeCustomerId: string, stripeSubscriptionId: string): Promise<void> {
+    await db.update(practices).set({ stripeCustomerId, stripeSubscriptionId }).where(eq(practices.id, id));
+  }
+
+  async getPracticeByStripeCustomerId(customerId: string): Promise<Practice | undefined> {
+    const [p] = await db.select().from(practices).where(eq(practices.stripeCustomerId, customerId));
+    return p;
   }
 
   async getAllPractices(): Promise<Practice[]> {

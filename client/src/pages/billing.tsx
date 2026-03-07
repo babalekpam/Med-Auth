@@ -29,7 +29,8 @@ import {
   AlertTriangle,
   X,
 } from "lucide-react";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
+import { useSearch } from "wouter";
 
 const PLANS = [
   {
@@ -130,12 +131,35 @@ export default function Billing() {
     queryKey: ["/api/authorizations"],
   });
 
+  const searchString = useSearch();
+  const searchParams = new URLSearchParams(searchString);
+
+  useEffect(() => {
+    if (searchParams.get("success") === "true") {
+      const plan = searchParams.get("plan");
+      queryClient.invalidateQueries({ queryKey: ["/api/billing/plan"] });
+      toast({
+        title: "Subscription activated!",
+        description: plan ? `You are now on the ${plan.charAt(0).toUpperCase() + plan.slice(1)} plan.` : "Your plan has been updated.",
+      });
+      window.history.replaceState({}, "", "/billing");
+    }
+    if (searchParams.get("cancelled") === "true") {
+      toast({ title: "Checkout cancelled", description: "No changes were made to your plan." });
+      window.history.replaceState({}, "", "/billing");
+    }
+  }, []);
+
   const upgradeMutation = useMutation({
     mutationFn: async (plan: string) => {
       const res = await apiRequest("POST", "/api/billing/upgrade", { plan });
       return res.json();
     },
-    onSuccess: (_, plan) => {
+    onSuccess: (data: any, plan: string) => {
+      if (data.url) {
+        window.location.href = data.url;
+        return;
+      }
       queryClient.invalidateQueries({ queryKey: ["/api/billing/plan"] });
       queryClient.invalidateQueries({ queryKey: ["/api/user"] });
       toast({ title: "Plan upgraded!", description: `You are now on the ${plan.charAt(0).toUpperCase() + plan.slice(1)} plan.` });
@@ -159,6 +183,19 @@ export default function Billing() {
     },
     onError: (err: any) => {
       toast({ title: "Cancel failed", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const portalMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/billing/portal");
+      return res.json();
+    },
+    onSuccess: (data: any) => {
+      if (data.url) window.location.href = data.url;
+    },
+    onError: (err: any) => {
+      toast({ title: "Could not open billing portal", description: err.message, variant: "destructive" });
     },
   });
 
@@ -234,6 +271,17 @@ export default function Billing() {
                   >
                     <ArrowUpRight className="w-4 h-4 mr-2" />
                     Upgrade Plan
+                  </Button>
+                )}
+                {currentPlan !== "trial" && (
+                  <Button
+                    variant="outline"
+                    onClick={() => portalMutation.mutate()}
+                    disabled={portalMutation.isPending}
+                    data-testid="button-manage-billing"
+                  >
+                    <CreditCard className="w-4 h-4 mr-2" />
+                    {portalMutation.isPending ? "Opening..." : "Manage Billing"}
                   </Button>
                 )}
                 {currentPlan !== "trial" && (

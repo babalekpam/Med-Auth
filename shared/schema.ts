@@ -9,12 +9,14 @@ import { z } from "zod";
 // One row per paying customer (medical practice / clinic).
 // This is the SaaS tenant boundary — ALL data must be scoped to practiceId.
 export const practices = pgTable("practices", {
-  id:        varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  name:      text("name").notNull(),
-  plan:      text("plan").notNull().default("trial"),
-  ownerId:   varchar("owner_id"),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-  settings:  jsonb("settings").default(sql`'{}'::jsonb`),
+  id:                   varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name:                 text("name").notNull(),
+  plan:                 text("plan").notNull().default("trial"),
+  ownerId:              varchar("owner_id"),
+  stripeCustomerId:     text("stripe_customer_id"),
+  stripeSubscriptionId: text("stripe_subscription_id"),
+  createdAt:            timestamp("created_at").notNull().defaultNow(),
+  settings:             jsonb("settings").default(sql`'{}'::jsonb`),
 });
 
 // ─── USERS ────────────────────────────────────────────────────────────────────
