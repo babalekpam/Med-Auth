@@ -2,7 +2,7 @@ import { db } from "./storage";
 import { users, authorizations } from "@shared/schema";
 import { scrypt, randomBytes } from "crypto";
 import { promisify } from "util";
-import { eq } from "drizzle-orm";
+import { eq, isNull } from "drizzle-orm";
 
 const scryptAsync = promisify(scrypt);
 
@@ -13,6 +13,15 @@ async function hashPassword(password: string): Promise<string> {
 }
 
 export async function seedDatabase() {
+  const { emailVerifications } = await import("@shared/schema");
+  const unverifiedUsers = await db.select({ id: users.id }).from(users).where(eq(users.emailVerified, false));
+  for (const u of unverifiedUsers) {
+    const [hasToken] = await db.select({ id: emailVerifications.id }).from(emailVerifications).where(eq(emailVerifications.userId, u.id)).limit(1);
+    if (!hasToken) {
+      await db.update(users).set({ emailVerified: true }).where(eq(users.id, u.id));
+    }
+  }
+
   const existingUsers = await db.select().from(users);
 
   const superAdminEmail = "abel@argilette.com";
