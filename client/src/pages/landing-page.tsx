@@ -31,7 +31,7 @@ const NAV_LINKS = [
 const FEATURES = [
   {
     icon: AlertTriangle,
-    title: "AI Denial Risk Scoring",
+    title: "Smart Denial Risk Scoring",
     description:
       "Pre-screens every authorization for denial risk before submission. Get a score and specific fixes to maximize approval chances.",
   },
