@@ -318,10 +318,33 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     res.json({ plan: (await storage.getPractice(user.practiceId))?.plan||"trial", practiceId: user.practiceId });
   });
 
-  app.post("/api/billing/checkout", requireAuth, (req, res) => {
-    const prices: Record<string,string> = { starter:"$297/mo", professional:"$497/mo", enterprise:"$997/mo" };
-    if (!prices[req.body.plan]) return res.status(400).json({ message: "Invalid plan" });
-    res.json({ url: "https://stripe.com", plan: req.body.plan, price: prices[req.body.plan] });
+  app.post("/api/billing/upgrade", requireAuth, async (req, res) => {
+    try {
+      const user = await storage.getUser(req.session.userId!);
+      if (!user) return res.status(401).json({ message: "Not found" });
+      const validPlans = ["starter", "professional", "enterprise"];
+      if (!validPlans.includes(req.body.plan)) return res.status(400).json({ message: "Invalid plan" });
+      const practice = await storage.getPractice(user.practiceId);
+      if (!practice) return res.status(404).json({ message: "Practice not found" });
+      const planOrder = { trial: 0, starter: 1, professional: 2, enterprise: 3 } as Record<string, number>;
+      if ((planOrder[req.body.plan] || 0) <= (planOrder[practice.plan] || 0)) {
+        return res.status(400).json({ message: "Can only upgrade to a higher plan" });
+      }
+      await storage.updatePracticePlan(user.practiceId, req.body.plan);
+      res.json({ success: true, plan: req.body.plan });
+    } catch (e: any) { res.status(500).json({ message: e.message }); }
+  });
+
+  app.post("/api/billing/cancel", requireAuth, async (req, res) => {
+    try {
+      const user = await storage.getUser(req.session.userId!);
+      if (!user) return res.status(401).json({ message: "Not found" });
+      const practice = await storage.getPractice(user.practiceId);
+      if (!practice) return res.status(404).json({ message: "Practice not found" });
+      if (practice.plan === "trial") return res.status(400).json({ message: "Already on free trial" });
+      await storage.updatePracticePlan(user.practiceId, "trial");
+      res.json({ success: true, plan: "trial" });
+    } catch (e: any) { res.status(500).json({ message: e.message }); }
   });
 
   app.post("/api/webhooks/stripe", (req, res) => res.json({ received: true }));
