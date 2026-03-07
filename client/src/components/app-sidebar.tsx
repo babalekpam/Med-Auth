@@ -15,10 +15,18 @@ import {
 import {
   LayoutDashboard,
   FilePlus,
+  Gauge,
+  FileText,
+  Building2,
+  RotateCcw,
+  AlertTriangle,
+  Bell,
+  Shield,
   History,
   BarChart3,
-  Building2,
-  Shield,
+  Users,
+  CreditCard,
+  Settings,
   LogOut,
   Crown,
 } from "lucide-react";
@@ -26,11 +34,19 @@ import { Button } from "@/components/ui/button";
 
 const NAV_ITEMS = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
-  { title: "New Authorization", url: "/submit", icon: FilePlus },
+  { title: "New Auth", url: "/submit", icon: FilePlus },
+  { title: "Risk Analyzer", url: "/risk-analyzer", icon: Gauge },
+  { title: "Appeal Generator", url: "/appeals", icon: FileText },
+  { title: "Payer Intel", url: "/payer-intel", icon: Building2 },
+  { title: "Auto Appeals", url: "/auto-appeals", icon: RotateCcw },
+  { title: "Denial Intel", url: "/denial-intel", icon: AlertTriangle },
+  { title: "Policy Alerts", url: "/policy-alerts", icon: Bell },
+  { title: "HIPAA Compliance", url: "/hipaa", icon: Shield },
   { title: "Auth History", url: "/history", icon: History },
   { title: "Analytics", url: "/analytics", icon: BarChart3 },
-  { title: "Payer Intelligence", url: "/payer-intel", icon: Building2 },
-  { title: "HIPAA Compliance", url: "/hipaa", icon: Shield },
+  { title: "Team", url: "/team", icon: Users },
+  { title: "Billing", url: "/billing", icon: CreditCard },
+  { title: "Settings", url: "/settings", icon: Settings },
 ];
 
 const ADMIN_NAV = [

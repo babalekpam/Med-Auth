@@ -11,10 +11,18 @@ import NotFound from "@/pages/not-found";
 import AuthPage from "@/pages/auth-page";
 import Dashboard from "@/pages/dashboard";
 import SubmitAuth from "@/pages/submit-auth";
+import RiskAnalyzer from "@/pages/risk-analyzer";
+import AppealGenerator from "@/pages/appeal-generator";
+import PayerIntel from "@/pages/payer-intel";
+import AutoAppeals from "@/pages/auto-appeals";
+import DenialIntel from "@/pages/denial-intel";
+import PolicyAlerts from "@/pages/policy-alerts";
+import HIPAACompliance from "@/pages/hipaa-compliance";
 import AuthHistory from "@/pages/auth-history";
 import Analytics from "@/pages/analytics";
-import PayerIntel from "@/pages/payer-intel";
-import HIPAACompliance from "@/pages/hipaa-compliance";
+import Team from "@/pages/team";
+import Billing from "@/pages/billing";
+import AppSettings from "@/pages/settings";
 import AdminPortal from "@/pages/admin-portal";
 
 function Router() {
@@ -22,10 +30,18 @@ function Router() {
     <Switch>
       <Route path="/" component={Dashboard} />
       <Route path="/submit" component={SubmitAuth} />
+      <Route path="/risk-analyzer" component={RiskAnalyzer} />
+      <Route path="/appeals" component={AppealGenerator} />
+      <Route path="/payer-intel" component={PayerIntel} />
+      <Route path="/auto-appeals" component={AutoAppeals} />
+      <Route path="/denial-intel" component={DenialIntel} />
+      <Route path="/policy-alerts" component={PolicyAlerts} />
+      <Route path="/hipaa" component={HIPAACompliance} />
       <Route path="/history" component={AuthHistory} />
       <Route path="/analytics" component={Analytics} />
-      <Route path="/payer-intel" component={PayerIntel} />
-      <Route path="/hipaa" component={HIPAACompliance} />
+      <Route path="/team" component={Team} />
+      <Route path="/billing" component={Billing} />
+      <Route path="/settings" component={AppSettings} />
       <Route path="/admin" component={AdminPortal} />
       <Route component={NotFound} />
     </Switch>
