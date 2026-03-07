@@ -117,3 +117,5 @@ export type Authorization       = typeof authorizations.$inferSelect;
 export type CptCode             = typeof cptCodes.$inferSelect;
 export type IcdCode             = typeof icdCodes.$inferSelect;
 export type CodePair            = typeof codePairs.$inferSelect;
+
+export * from "./tracker-schema";

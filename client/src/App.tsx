@@ -28,6 +28,7 @@ import Team from "@/pages/team";
 import Billing from "@/pages/billing";
 import AppSettings from "@/pages/settings";
 import AdminPortal from "@/pages/admin-portal";
+import SiteAnalytics from "@/pages/site-analytics";
 
 function Router() {
   return (
@@ -47,6 +48,7 @@ function Router() {
       <Route path="/billing" component={Billing} />
       <Route path="/settings" component={AppSettings} />
       <Route path="/admin" component={AdminPortal} />
+      <Route path="/admin/analytics" component={SiteAnalytics} />
       <Route component={NotFound} />
     </Switch>
   );

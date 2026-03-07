@@ -203,6 +203,11 @@ export default function AdminPortal() {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          <a href="/admin/analytics" data-testid="link-site-analytics">
+            <Button variant="outline" size="sm" className="text-xs gap-1.5">
+              <BarChart3 className="w-3.5 h-3.5" /> Site Analytics
+            </Button>
+          </a>
           <Badge variant="outline" className="text-[10px] gap-1 px-2.5 py-1">
             <Globe className="w-3 h-3" /> Live
           </Badge>

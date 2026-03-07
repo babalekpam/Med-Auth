@@ -11,6 +11,7 @@ import { Strategy as GoogleStrategy } from "passport-google-oauth20";
 import { suggestMedicalCodes, analyzeRiskAI, generateAppealLetterAI } from "./ai";
 import { sendVerificationEmail, sendPasswordResetEmail, generateToken, getTokenExpiry } from "./email";
 import { createCheckoutSession, cancelSubscription, createPortalSession, handleWebhook } from "./stripe";
+import { registerTrackerRoutes } from "./tracker-routes";
 
 const scryptAsync = promisify(scrypt);
 
@@ -440,6 +441,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     const s=ps.filter(p=>p.plan==="starter").length, p=ps.filter(p=>p.plan==="professional").length, e=ps.filter(p=>p.plan==="enterprise").length;
     res.json({ totalPractices:ps.length, totalUsers:us.length, totalAuths:as_.length, activeSubs:s+p+e, trialCount:ps.filter(p=>p.plan==="trial").length, starterCount:s, proCount:p, entCount:e, mrr:s*297+p*497+e*997 });
   });
+
+  registerTrackerRoutes(app);
 
   return httpServer;
 }

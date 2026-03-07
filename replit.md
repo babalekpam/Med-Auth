@@ -22,6 +22,10 @@ MedAuth helps medical practices manage prior authorization requests with payer i
 - `server/seed-codes.ts` - Medical codes seeder (192 CPT, 159 ICD-10, 138 code pairs)
 - `server/ai.ts` - Anthropic Claude integration (code suggestions, risk analysis, appeal generation)
 - `server/email.ts` - Resend API email service (verification, password reset, invites)
+- `server/tracker-routes.ts` - Visitor & search analytics tracking API routes
+- `shared/tracker-schema.ts` - Schema for page_visits and search_events tables
+- `client/src/lib/tracker.ts` - Client-side visitor tracking (auto-runs on page load)
+- `client/src/pages/site-analytics.tsx` - Site Analytics dashboard page
 - `client/src/App.tsx` - Main app with routing and auth guard
 - `client/src/lib/auth.tsx` - Auth context provider
 - `client/src/hooks/use-medical-codes.ts` - React hooks for medical code API queries
@@ -46,6 +50,7 @@ MedAuth helps medical practices manage prior authorization requests with payer i
 - `/billing` - Billing/subscription
 - `/settings` - App settings and profile
 - `/admin` - Owner Portal (super admin only)
+- `/admin/analytics` - Site Analytics (visitor tracking, search queries, device/referrer breakdowns)
 - `/verify-email?token=` - Email verification (public)
 - `/forgot-password` - Password reset request (public)
 - `/reset-password?token=` - Password reset (public)
@@ -66,11 +71,11 @@ MedAuth helps medical practices manage prior authorization requests with payer i
 ## Accounts
 - Platform superadmin: `info@track-med.com` / `TrackMed2025!` (role: superadmin — manages users and subscriptions)
 - User account: `abel@argilette.com` / via SUPER_ADMIN_PASSWORD env var (role: admin — regular practice user)
-- Demo user: `demo` / `demo123` (email verified)
+- Demo user: removed (test data cleaned)
 
 ## Database
 - PostgreSQL via Drizzle ORM
-- Tables: practices, users, authorizations, cpt_codes, icd_codes, code_pairs, email_verifications, password_resets, session
+- Tables: practices, users, authorizations, cpt_codes, icd_codes, code_pairs, email_verifications, password_resets, session, page_visits, search_events
 
 ## Stripe Integration
 - Real Stripe Checkout for subscription payments
