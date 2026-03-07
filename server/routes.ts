@@ -7,6 +7,7 @@ import { promisify } from "util";
 import { insertAuthorizationSchema } from "@shared/schema";
 import connectPgSimple from "connect-pg-simple";
 import { suggestMedicalCodes, analyzeRiskAI, generateAppealLetterAI } from "./ai";
+import { sendVerificationEmail, sendPasswordResetEmail, generateToken, getTokenExpiry } from "./email";
 
 const scryptAsync = promisify(scrypt);
 
@@ -99,9 +100,17 @@ export async function registerRoutes(
         practiceName,
       });
 
-      req.session.userId = user.id;
+      const token = generateToken();
+      await storage.createEmailVerification(user.id, token, getTokenExpiry(24));
+
+      try {
+        await sendVerificationEmail(email, firstName, token);
+      } catch (emailErr: any) {
+        console.error("Failed to send verification email:", emailErr.message);
+      }
+
       const { password: _, ...safeUser } = user;
-      res.json(safeUser);
+      res.json({ ...safeUser, verificationEmailSent: true, requiresVerification: true });
     } catch (e: any) {
       res.status(500).json({ message: e.message });
     }
@@ -122,6 +131,14 @@ export async function registerRoutes(
         return res.status(401).json({ message: "Invalid credentials" });
       }
 
+      if (!user.emailVerified) {
+        return res.status(403).json({
+          message: "Please verify your email before logging in. Check your inbox for a verification link.",
+          emailUnverified: true,
+          email: user.email,
+        });
+      }
+
       req.session.userId = user.id;
       const { password: _, ...safeUser } = user;
       res.json(safeUser);
@@ -134,6 +151,84 @@ export async function registerRoutes(
     req.session.destroy(() => {
       res.json({ ok: true });
     });
+  });
+
+  app.post("/api/verify-email", async (req, res) => {
+    try {
+      const { token } = req.body;
+      if (!token) return res.status(400).json({ message: "Token is required" });
+
+      const verification = await storage.getEmailVerification(token);
+      if (!verification) return res.status(400).json({ message: "Invalid verification link" });
+      if (verification.used) return res.status(400).json({ message: "This link has already been used" });
+      if (new Date() > verification.expiresAt) return res.status(400).json({ message: "This verification link has expired" });
+
+      await storage.setEmailVerified(verification.userId);
+      await storage.markEmailVerificationUsed(token);
+      res.json({ message: "Email verified successfully" });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  app.post("/api/resend-verification", async (req, res) => {
+    try {
+      const { email } = req.body;
+      if (!email) return res.status(400).json({ message: "Email is required" });
+
+      const user = await storage.getUserByEmail(email);
+      if (!user) return res.status(400).json({ message: "No account found with this email" });
+      if (user.emailVerified) return res.json({ message: "Email is already verified" });
+
+      const token = generateToken();
+      await storage.createEmailVerification(user.id, token, getTokenExpiry(24));
+      await sendVerificationEmail(email, user.firstName, token);
+      res.json({ message: "Verification email sent" });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  app.post("/api/forgot-password", async (req, res) => {
+    try {
+      const { email } = req.body;
+      if (!email) return res.status(400).json({ message: "Email is required" });
+
+      const user = await storage.getUserByEmail(email);
+      if (!user) {
+        return res.json({ message: "If an account with that email exists, a reset link has been sent." });
+      }
+
+      const token = generateToken();
+      await storage.createPasswordReset(email, token, getTokenExpiry(1));
+      await sendPasswordResetEmail(email, user.firstName, token);
+      res.json({ message: "If an account with that email exists, a reset link has been sent." });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  app.post("/api/reset-password", async (req, res) => {
+    try {
+      const { token, password } = req.body;
+      if (!token || !password) return res.status(400).json({ message: "Token and new password are required" });
+      if (password.length < 6) return res.status(400).json({ message: "Password must be at least 6 characters" });
+
+      const resetRecord = await storage.getPasswordReset(token);
+      if (!resetRecord) return res.status(400).json({ message: "Invalid reset link" });
+      if (resetRecord.used) return res.status(400).json({ message: "This reset link has already been used" });
+      if (new Date() > resetRecord.expiresAt) return res.status(400).json({ message: "This reset link has expired" });
+
+      const user = await storage.getUserByEmail(resetRecord.email);
+      if (!user) return res.status(400).json({ message: "Account not found" });
+
+      const hashedPassword = await hashPassword(password);
+      await storage.updateUserPassword(user.id, hashedPassword);
+      await storage.markPasswordResetUsed(token);
+      res.json({ message: "Password has been reset successfully" });
+    } catch (e: any) {
+      res.status(500).json({ message: e.message });
+    }
   });
 
   app.get("/api/user", async (req, res) => {

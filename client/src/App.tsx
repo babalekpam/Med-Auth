@@ -1,4 +1,4 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -9,6 +9,9 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import NotFound from "@/pages/not-found";
 import AuthPage from "@/pages/auth-page";
+import VerifyEmail from "@/pages/verify-email";
+import ForgotPassword from "@/pages/forgot-password";
+import ResetPassword from "@/pages/reset-password";
 import Dashboard from "@/pages/dashboard";
 import SubmitAuth from "@/pages/submit-auth";
 import RiskAnalyzer from "@/pages/risk-analyzer";
@@ -72,10 +75,25 @@ function AuthenticatedLayout() {
   );
 }
 
+function PublicRoutes() {
+  return (
+    <Switch>
+      <Route path="/verify-email" component={VerifyEmail} />
+      <Route path="/forgot-password" component={ForgotPassword} />
+      <Route path="/reset-password" component={ResetPassword} />
+      <Route><AuthPage /></Route>
+    </Switch>
+  );
+}
+
 function AppContent() {
   const { user, isLoading } = useAuth();
+  const [location] = useLocation();
 
-  if (isLoading) {
+  const publicPaths = ["/verify-email", "/forgot-password", "/reset-password"];
+  const isPublicRoute = publicPaths.some(p => location.startsWith(p));
+
+  if (isLoading && !isPublicRoute) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="space-y-3 text-center">
@@ -86,8 +104,8 @@ function AppContent() {
     );
   }
 
-  if (!user) {
-    return <AuthPage />;
+  if (!user || isPublicRoute) {
+    return <PublicRoutes />;
   }
 
   return <AuthenticatedLayout />;

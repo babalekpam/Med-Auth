@@ -12,6 +12,7 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(),
   role: text("role").notNull().default("admin"),
   practiceName: text("practice_name").notNull(),
+  emailVerified: boolean("email_verified").notNull().default(false),
 });
 
 export const authorizations = pgTable("authorizations", {
@@ -74,6 +75,22 @@ export const codePairs = pgTable("code_pairs", {
   id: serial("id").primaryKey(),
   cptCode: text("cpt_code").notNull(),
   icdCode: text("icd_code").notNull(),
+});
+
+export const emailVerifications = pgTable("email_verifications", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull(),
+  token: text("token").notNull().unique(),
+  expiresAt: timestamp("expires_at").notNull(),
+  used: boolean("used").notNull().default(false),
+});
+
+export const passwordResets = pgTable("password_resets", {
+  id: serial("id").primaryKey(),
+  email: text("email").notNull(),
+  token: text("token").notNull().unique(),
+  expiresAt: timestamp("expires_at").notNull(),
+  used: boolean("used").notNull().default(false),
 });
 
 export type InsertUser = z.infer<typeof insertUserSchema>;

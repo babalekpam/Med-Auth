@@ -17,6 +17,7 @@ MedAuth helps medical practices manage prior authorization requests with payer i
 - `server/seed.ts` - Demo data seeder + super admin creation
 - `client/src/App.tsx` - Main app with routing and auth guard
 - `client/src/lib/auth.tsx` - Auth context provider
+- `server/email.ts` - Email service (nodemailer + Plesk SMTP) for verification and password reset
 - `server/seed-codes.ts` - Medical codes seeder (192 CPT, 159 ICD-10, 138 code pairs)
 - `client/src/hooks/use-medical-codes.ts` - React hooks for medical code API queries
 - `client/src/lib/constants.ts` - Payer data, status colors
@@ -40,9 +41,23 @@ MedAuth helps medical practices manage prior authorization requests with payer i
 - `/settings` - App settings and profile
 - `/admin` - Owner Portal (super admin only)
 
+## Public Pages (no auth required)
+- `/verify-email?token=` - Email verification page
+- `/forgot-password` - Password reset request form
+- `/reset-password?token=` - Password reset form
+
+## Email System
+- Sends from info@track-med.com via Plesk SMTP (nodemailer)
+- **Signup**: Sends verification email with 24-hour expiry link
+- **Password Reset**: Sends reset email with 1-hour expiry link
+- Env vars: SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS
+- API routes: POST /api/verify-email, POST /api/resend-verification, POST /api/forgot-password, POST /api/reset-password
+- Users table has `emailVerified` boolean field
+- Professional HTML email templates with ARGILETTE branding
+
 ## Accounts
-- Demo user: `demo` / `demo123`
-- Super admin: `abel@argilette.com` / password via SUPER_ADMIN_PASSWORD env var (role: superadmin)
+- Demo user: `demo` / `demo123` (email verified)
+- Super admin: `abel@argilette.com` / password via SUPER_ADMIN_PASSWORD env var (role: superadmin, email verified)
 - Login supports both username and email
 
 ## Super Admin Features
@@ -54,7 +69,7 @@ MedAuth helps medical practices manage prior authorization requests with payer i
 
 ## Database
 - PostgreSQL via Drizzle ORM
-- Tables: users, authorizations, session (auto-created by connect-pg-simple), cpt_codes, icd_codes, code_pairs
+- Tables: users, authorizations, session, cpt_codes, icd_codes, code_pairs, email_verifications, password_resets
 
 ## Medical Codes API
 - GET /api/codes/cpt?q=&category= — search CPT codes (192 codes across 20 categories)

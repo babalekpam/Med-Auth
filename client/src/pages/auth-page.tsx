@@ -47,7 +47,11 @@ export default function AuthPage() {
     setLoading(true);
     try {
       await register(registerForm);
-      setLocation("/");
+      toast({
+        title: "Account Created!",
+        description: "A verification email has been sent to " + registerForm.email + ". Please check your inbox and verify before signing in.",
+      });
+      setActiveTab("login");
     } catch (err: any) {
       toast({
         title: "Registration Failed",
@@ -157,6 +161,11 @@ export default function AuthPage() {
                   <Button type="submit" className="w-full" disabled={loading} data-testid="button-login">
                     {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <>Sign In <ArrowRight className="w-4 h-4 ml-2" /></>}
                   </Button>
+                  <div className="text-right mt-2">
+                    <a href="/forgot-password" className="text-xs text-primary font-medium" data-testid="link-forgot-password">
+                      Forgot your password?
+                    </a>
+                  </div>
                 </form>
               ) : (
                 <form onSubmit={handleRegister} className="space-y-4">
