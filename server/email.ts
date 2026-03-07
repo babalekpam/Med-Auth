@@ -18,6 +18,9 @@ const FROM_EMAIL = "info@track-med.com";
 const FROM_NAME = "ARGILETTE MedAuth";
 
 function getBaseUrl(): string {
+  if (process.env.NODE_ENV === "production") {
+    return "https://tmbds.com";
+  }
   if (process.env.REPLIT_DOMAINS) {
     return `https://${process.env.REPLIT_DOMAINS.split(",")[0]}`;
   }
