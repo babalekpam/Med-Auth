@@ -133,10 +133,11 @@ export default function AuthPage() {
               {isLogin ? (
                 <form onSubmit={handleLogin} className="space-y-4">
                   <div className="space-y-2">
-                    <Label htmlFor="username">Username</Label>
+                    <Label htmlFor="username">Username or Email</Label>
                     <Input
                       id="username"
                       data-testid="input-username"
+                      placeholder="Enter username or email"
                       value={loginForm.username}
                       onChange={(e) => setLoginForm({ ...loginForm, username: e.target.value })}
                       required

@@ -76,9 +76,14 @@ export async function registerRoutes(
         return res.status(400).json({ message: "All fields are required" });
       }
 
-      const existing = await storage.getUserByUsername(username);
-      if (existing) {
+      const existingUsername = await storage.getUserByUsername(username);
+      if (existingUsername) {
         return res.status(400).json({ message: "Username already taken" });
+      }
+
+      const existingEmail = await storage.getUserByEmail(email);
+      if (existingEmail) {
+        return res.status(400).json({ message: "An account with this email already exists" });
       }
 
       const hashedPassword = await hashPassword(password);
