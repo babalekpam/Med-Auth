@@ -354,6 +354,11 @@ export async function sendPayerSubmission({
   practiceEmail,
   urgency,
   notes,
+  memberId,
+  groupNumber,
+  subscriberName,
+  subscriberDob,
+  planType,
 }: {
   payerEmail: string;
   payerName: string;
@@ -369,6 +374,11 @@ export async function sendPayerSubmission({
   practiceEmail?: string;
   urgency: string;
   notes?: string | null;
+  memberId?: string | null;
+  groupNumber?: string | null;
+  subscriberName?: string | null;
+  subscriberDob?: string | null;
+  planType?: string | null;
 }): Promise<{ id: string }> {
   const today = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
   const urgencyBadge = urgency === "urgent"
@@ -388,6 +398,11 @@ export async function sendPayerSubmission({
   const eAuthId = escHtml(authId);
   const ePayerName = escHtml(payerName);
   const eNotes = notes ? escHtml(notes).replace(/\n/g, "<br>") : null;
+  const eMemberId = memberId ? escHtml(memberId) : null;
+  const eGroupNumber = groupNumber ? escHtml(groupNumber) : null;
+  const eSubscriberName = subscriberName ? escHtml(subscriberName) : null;
+  const eSubscriberDob = subscriberDob ? escHtml(subscriberDob) : null;
+  const ePlanType = planType ? escHtml(planType) : null;
 
   const html = `
 <!DOCTYPE html>
@@ -428,6 +443,36 @@ export async function sendPayerSubmission({
             </tr>
           </table>
         </td></tr>
+
+        ${eMemberId ? `<tr><td style="padding:0 40px;">
+          <table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;margin:0 0 16px;">
+            <tr style="background:#f8fafc;">
+              <td colspan="2" style="padding:10px 16px;font-size:12px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid #e2e8f0;">Insurance Coverage</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:14px;color:#64748b;width:40%;border-bottom:1px solid #f1f5f9;">Member / Policy ID</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;border-bottom:1px solid #f1f5f9;">${eMemberId}</td>
+            </tr>
+            ${eGroupNumber ? `<tr>
+              <td style="padding:12px 16px;font-size:14px;color:#64748b;border-bottom:1px solid #f1f5f9;">Group Number</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;border-bottom:1px solid #f1f5f9;">${eGroupNumber}</td>
+            </tr>` : ''}
+            ${ePlanType ? `<tr>
+              <td style="padding:12px 16px;font-size:14px;color:#64748b;border-bottom:1px solid #f1f5f9;">Plan Type</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;border-bottom:1px solid #f1f5f9;">${ePlanType}</td>
+            </tr>` : ''}
+            ${eSubscriberName ? `<tr>
+              <td style="padding:12px 16px;font-size:14px;color:#64748b;${eSubscriberDob ? 'border-bottom:1px solid #f1f5f9;' : ''}">Subscriber</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;${eSubscriberDob ? 'border-bottom:1px solid #f1f5f9;' : ''}">${eSubscriberName}</td>
+            </tr>${eSubscriberDob ? `<tr>
+              <td style="padding:12px 16px;font-size:14px;color:#64748b;">Subscriber DOB</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;">${eSubscriberDob}</td>
+            </tr>` : ''}` : `<tr>
+              <td style="padding:12px 16px;font-size:14px;color:#64748b;">Subscriber</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;">Self (Patient)</td>
+            </tr>`}
+          </table>
+        </td></tr>` : ''}
 
         <tr><td style="padding:0 40px;">
           <table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;margin:0 0 16px;">

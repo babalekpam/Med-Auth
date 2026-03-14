@@ -16,7 +16,8 @@ import {
 } from "@/components/ui/select";
 import { PAYER_LIST, PAYER_DATA } from "@/lib/constants";
 import { useCptCodes, useIcdCodes, useCodePairs } from "@/hooks/use-medical-codes";
-import { FileCheck, AlertTriangle, Info, Send, Loader2, Search, X, CheckCircle2, Timer } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { FileCheck, AlertTriangle, Info, Send, Loader2, Search, X, CheckCircle2, Timer, ShieldCheck } from "lucide-react";
 import type { CptCode, IcdCode } from "@shared/schema";
 
 function CodeSearchSelect({
@@ -132,6 +133,11 @@ export default function SubmitAuth() {
     patient: "",
     dob: "",
     payer: "",
+    memberId: "",
+    groupNumber: "",
+    subscriberName: "",
+    subscriberDob: "",
+    planType: "",
     cpt: "",
     procedure: "",
     icd: "",
@@ -140,6 +146,7 @@ export default function SubmitAuth() {
     physician: "",
     notes: "",
   });
+  const [subscriberIsSelf, setSubscriberIsSelf] = useState(true);
 
   const { data: allCptCodes = [] } = useCptCodes();
   const { data: allIcdCodes = [] } = useIcdCodes();
@@ -172,6 +179,11 @@ export default function SubmitAuth() {
         patient: "",
         dob: "",
         payer: "",
+        memberId: "",
+        groupNumber: "",
+        subscriberName: "",
+        subscriberDob: "",
+        planType: "",
         cpt: "",
         procedure: "",
         icd: "",
@@ -180,6 +192,7 @@ export default function SubmitAuth() {
         physician: "",
         notes: "",
       });
+      setSubscriberIsSelf(true);
       setAutoSubmitPaused(false);
       setAutoCountdown(null);
       mutation.reset();
@@ -234,6 +247,7 @@ export default function SubmitAuth() {
     form.patient.trim() &&
     form.dob &&
     form.payer &&
+    form.memberId.trim() &&
     form.cpt &&
     form.procedure.trim() &&
     form.icd &&
@@ -392,6 +406,96 @@ export default function SubmitAuth() {
                 </div>
               </div>
             )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-4">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-muted-foreground" />
+              <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wider">Insurance Coverage</h3>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="memberId">Member / Policy ID <span className="text-destructive">*</span></Label>
+                <Input
+                  id="memberId"
+                  data-testid="input-member-id"
+                  placeholder="e.g. XYZ123456789"
+                  value={form.memberId}
+                  onChange={(e) => setForm({ ...form, memberId: e.target.value })}
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="groupNumber">Group Number</Label>
+                <Input
+                  id="groupNumber"
+                  data-testid="input-group-number"
+                  placeholder="e.g. GRP-001234"
+                  value={form.groupNumber}
+                  onChange={(e) => setForm({ ...form, groupNumber: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="planType">Plan Type</Label>
+              <Select value={form.planType} onValueChange={(v) => setForm({ ...form, planType: v })}>
+                <SelectTrigger data-testid="select-plan-type">
+                  <SelectValue placeholder="Select plan type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="PPO">PPO</SelectItem>
+                  <SelectItem value="HMO">HMO</SelectItem>
+                  <SelectItem value="EPO">EPO</SelectItem>
+                  <SelectItem value="POS">POS</SelectItem>
+                  <SelectItem value="Medicare">Medicare</SelectItem>
+                  <SelectItem value="Medicaid">Medicaid</SelectItem>
+                  <SelectItem value="Medicare Advantage">Medicare Advantage</SelectItem>
+                  <SelectItem value="Other">Other</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="subscriberSelf"
+                  checked={subscriberIsSelf}
+                  onCheckedChange={(checked) => {
+                    setSubscriberIsSelf(!!checked);
+                    if (checked) setForm({ ...form, subscriberName: "", subscriberDob: "" });
+                  }}
+                  data-testid="checkbox-subscriber-self"
+                />
+                <Label htmlFor="subscriberSelf" className="text-sm font-normal cursor-pointer">Patient is the primary subscriber</Label>
+              </div>
+              {!subscriberIsSelf && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pl-6 border-l-2 border-primary/20">
+                  <div className="space-y-2">
+                    <Label htmlFor="subscriberName">Subscriber Name</Label>
+                    <Input
+                      id="subscriberName"
+                      data-testid="input-subscriber-name"
+                      placeholder="Last, First"
+                      value={form.subscriberName}
+                      onChange={(e) => setForm({ ...form, subscriberName: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="subscriberDob">Subscriber Date of Birth</Label>
+                    <Input
+                      id="subscriberDob"
+                      type="date"
+                      data-testid="input-subscriber-dob"
+                      value={form.subscriberDob}
+                      onChange={(e) => setForm({ ...form, subscriberDob: e.target.value })}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
           </CardContent>
         </Card>
 

@@ -60,7 +60,7 @@ MedAuth helps medical practices manage prior authorization requests with payer i
 - **Signup**: Sends verification email with 24-hour expiry link
 - **Password Reset**: Sends reset email with 1-hour expiry link
 - **Team Invites**: Sends invite email with 48-hour expiry link
-- **Direct Payer Submission**: When a prior auth is submitted, a professional HTML email is automatically sent to the payer's prior auth department. Each payer has a designated priorAuthEmail address in PAYER_EMAILS (server/email.ts) and PAYER_DATA (client constants). The submission is tracked via payerSubmittedAt and payerSubmissionId columns on the authorizations table.
+- **Direct Payer Submission**: When a prior auth is submitted, a professional HTML email is automatically sent to the payer's prior auth department. Each payer has a designated priorAuthEmail address in PAYER_EMAILS (server/email.ts) and PAYER_DATA (client constants). The submission is tracked via payerSubmittedAt and payerSubmissionId columns on the authorizations table. Email includes insurance coverage details (member ID, group number, plan type, subscriber info) when provided.
 - Env var: RESEND_API_KEY
 
 ## Google OAuth
@@ -77,6 +77,8 @@ MedAuth helps medical practices manage prior authorization requests with payer i
 ## Database
 - PostgreSQL via Drizzle ORM
 - Tables: practices, users, authorizations, cpt_codes, icd_codes, code_pairs, email_verifications, password_resets, session, page_visits, search_events
+- Authorizations table includes insurance coverage columns: member_id, group_number, subscriber_name, subscriber_dob, plan_type (all nullable)
+- Migration: migrations/0002_insurance_coverage.sql
 
 ## Stripe Integration
 - Real Stripe Checkout for subscription payments

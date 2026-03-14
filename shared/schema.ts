@@ -44,8 +44,13 @@ export const authorizations = pgTable("authorizations", {
   userId:     varchar("user_id").notNull(),
   patient:    text("patient").notNull(),
   dob:        text("dob").notNull(),
-  payer:      text("payer").notNull(),
-  cpt:        text("cpt").notNull(),
+  payer:          text("payer").notNull(),
+  memberId:       text("member_id"),
+  groupNumber:    text("group_number"),
+  subscriberName: text("subscriber_name"),
+  subscriberDob:  text("subscriber_dob"),
+  planType:       text("plan_type"),
+  cpt:            text("cpt").notNull(),
   procedure:  text("procedure_name").notNull(),
   icd:        text("icd").notNull(),
   dx:         text("dx").notNull(),
@@ -105,8 +110,10 @@ export const insertUserSchema = createInsertSchema(users).pick({
 });
 
 export const insertAuthorizationSchema = createInsertSchema(authorizations).pick({
-  patient: true, dob: true, payer: true, cpt: true, procedure: true,
-  icd: true, dx: true, urgency: true, physician: true, notes: true,
+  patient: true, dob: true, payer: true, memberId: true, groupNumber: true,
+  subscriberName: true, subscriberDob: true, planType: true,
+  cpt: true, procedure: true, icd: true, dx: true,
+  urgency: true, physician: true, notes: true,
 });
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────

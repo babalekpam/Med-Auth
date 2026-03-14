@@ -282,6 +282,11 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
             practiceEmail: user.email,
             urgency: created.urgency,
             notes: created.notes,
+            memberId: created.memberId,
+            groupNumber: created.groupNumber,
+            subscriberName: created.subscriberName,
+            subscriberDob: created.subscriberDob,
+            planType: created.planType,
           });
           await storage.markPayerSubmitted(created.id, emailResult.id);
           const updated = await storage.getAuthorization(created.id);
