@@ -4,19 +4,23 @@ const RESEND_API_KEY = process.env.RESEND_API_KEY;
 const FROM_EMAIL = "info@track-med.com";
 const FROM_NAME = "ARGILETTE MedAuth";
 
-async function sendEmail({ to, subject, html }: { to: string; subject: string; html: string }) {
+async function sendEmail({ to, subject, html, replyTo, headers }: { to: string; subject: string; html: string; replyTo?: string; headers?: Record<string, string> }) {
+  const payload: Record<string, any> = {
+    from: `${FROM_NAME} <${FROM_EMAIL}>`,
+    to: [to],
+    subject,
+    html,
+  };
+  if (replyTo) payload.reply_to = replyTo;
+  if (headers) payload.headers = headers;
+
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
       "Authorization": `Bearer ${RESEND_API_KEY}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      from: `${FROM_NAME} <${FROM_EMAIL}>`,
-      to: [to],
-      subject,
-      html,
-    }),
+    body: JSON.stringify(payload),
   });
   const data = await res.json();
   if (data.error) throw new Error(JSON.stringify(data.error));
@@ -204,6 +208,7 @@ export async function sendPayerSubmission({
   dx,
   physician,
   practiceName,
+  practiceEmail,
   urgency,
   notes,
 }: {
@@ -218,6 +223,7 @@ export async function sendPayerSubmission({
   dx: string;
   physician: string;
   practiceName: string;
+  practiceEmail?: string;
   urgency: string;
   notes?: string | null;
 }): Promise<{ id: string }> {
@@ -339,7 +345,13 @@ export async function sendPayerSubmission({
   const urgencyPrefix = urgency === "urgent" ? "[URGENT] " : urgency === "emergency" ? "[EMERGENCY] " : "";
   return await sendEmail({
     to: payerEmail,
-    subject: `${urgencyPrefix}Prior Authorization Request — ${authId} — ${patient} — CPT ${cpt}`,
+    subject: `${urgencyPrefix}Prior Authorization Request — ${authId} — ${practiceName} — ${patient} — CPT ${cpt}`,
     html,
+    replyTo: practiceEmail || FROM_EMAIL,
+    headers: {
+      "X-Entity-Ref-ID": authId,
+      "X-Mailer": "ARGILETTE-MedAuth",
+      "List-Unsubscribe": `<mailto:${FROM_EMAIL}?subject=unsubscribe>`,
+    },
   });
 }

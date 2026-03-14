@@ -243,6 +243,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
             dx: created.dx,
             physician: created.physician,
             practiceName: user.practiceName,
+            practiceEmail: user.email,
             urgency: created.urgency,
             notes: created.notes,
           });
