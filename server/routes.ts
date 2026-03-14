@@ -54,6 +54,38 @@ declare module "express-session" {
 }
 
 export async function registerRoutes(httpServer: Server, app: Express): Promise<Server> {
+  app.get("/sitemap.xml", (_req, res) => {
+    res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://tmbds.com/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
+  <url><loc>https://tmbds.com/auth</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://tmbds.com/forgot-password</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>
+</urlset>`);
+  });
+
+  app.get("/robots.txt", (_req, res) => {
+    res.type("text/plain").send(`User-agent: *
+Allow: /
+Disallow: /submit
+Disallow: /history
+Disallow: /appeals
+Disallow: /analytics
+Disallow: /settings
+Disallow: /billing
+Disallow: /team
+Disallow: /admin
+Disallow: /risk-analyzer
+Disallow: /payer-intel
+Disallow: /auto-appeals
+Disallow: /denial-intel
+Disallow: /policy-alerts
+Disallow: /hipaa
+Disallow: /verify-email
+Disallow: /reset-password
+
+Sitemap: https://tmbds.com/sitemap.xml`);
+  });
+
   const PgSession = connectPgSimple(session);
   app.set("trust proxy", 1);
   app.use(session({
