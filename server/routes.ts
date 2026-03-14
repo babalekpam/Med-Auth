@@ -9,7 +9,7 @@ import connectPgSimple from "connect-pg-simple";
 import passport from "passport";
 import { Strategy as GoogleStrategy } from "passport-google-oauth20";
 import { suggestMedicalCodes, analyzeRiskAI, generateAppealLetterAI } from "./ai";
-import { sendVerificationEmail, sendPasswordResetEmail, generateToken, getTokenExpiry } from "./email";
+import { sendVerificationEmail, sendPasswordResetEmail, generateToken, getTokenExpiry, sendPayerSubmission, PAYER_EMAILS } from "./email";
 import { createCheckoutSession, cancelSubscription, createPortalSession, handleWebhook } from "./stripe";
 import { registerTrackerRoutes } from "./tracker-routes";
 
@@ -226,7 +226,36 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       if (!user) return res.status(401).json({ message: "Not found" });
       const parsed = insertAuthorizationSchema.safeParse(req.body);
       if (!parsed.success) return res.status(400).json({ message: "Invalid data", errors: parsed.error.errors });
-      res.status(201).json(await storage.createAuthorization(user.practiceId, user.id, parsed.data));
+      const created = await storage.createAuthorization(user.practiceId, user.id, parsed.data);
+
+      const payerEmail = PAYER_EMAILS[created.payer];
+      if (payerEmail) {
+        try {
+          const emailResult = await sendPayerSubmission({
+            payerEmail,
+            payerName: created.payer,
+            authId: created.authId,
+            patient: created.patient,
+            dob: created.dob,
+            cpt: created.cpt,
+            procedureName: created.procedure,
+            icd: created.icd,
+            dx: created.dx,
+            physician: created.physician,
+            practiceName: user.practiceName,
+            urgency: created.urgency,
+            notes: created.notes,
+          });
+          await storage.markPayerSubmitted(created.id, emailResult.id);
+          const updated = await storage.getAuthorization(created.id);
+          return res.status(201).json(updated || created);
+        } catch (emailErr: any) {
+          console.error(`[payer-submit] Failed to send to ${payerEmail}:`, emailErr.message);
+          return res.status(201).json({ ...created, payerSubmissionError: emailErr.message });
+        }
+      }
+
+      res.status(201).json(created);
     } catch(e: any) { res.status(500).json({ message: e.message }); }
   });
 

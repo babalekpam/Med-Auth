@@ -60,6 +60,7 @@ MedAuth helps medical practices manage prior authorization requests with payer i
 - **Signup**: Sends verification email with 24-hour expiry link
 - **Password Reset**: Sends reset email with 1-hour expiry link
 - **Team Invites**: Sends invite email with 48-hour expiry link
+- **Direct Payer Submission**: When a prior auth is submitted, a professional HTML email is automatically sent to the payer's prior auth department. Each payer has a designated priorAuthEmail address in PAYER_EMAILS (server/email.ts) and PAYER_DATA (client constants). The submission is tracked via payerSubmittedAt and payerSubmissionId columns on the authorizations table.
 - Env var: RESEND_API_KEY
 
 ## Google OAuth

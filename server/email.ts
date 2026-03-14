@@ -147,3 +147,199 @@ export async function sendInviteEmail(
 </html>`;
   await sendEmail({ to, subject: `You've been invited to ${practiceName} — ARGILETTE MedAuth`, html });
 }
+
+export const PAYER_EMAILS: Record<string, string> = {
+  "UnitedHealthcare": "priorauth@uhc.com",
+  "Aetna": "precertification@aetna.com",
+  "Blue Cross Blue Shield": "priorauth@bcbs.com",
+  "Cigna": "precertification@cigna.com",
+  "Humana": "priorauth@humana.com",
+  "Anthem": "priorauth@anthem.com",
+  "Medicare": "priorauth@cms.hhs.gov",
+  "Medicaid": "priorauth@medicaid.gov",
+  "Molina Healthcare": "priorauth@molinahealthcare.com",
+  "Centene": "priorauth@centene.com",
+  "Kaiser Permanente": "priorauth@kp.org",
+  "Tricare": "priorauth@tricare.mil",
+  "Elevance Health": "priorauth@elevancehealth.com",
+  "CVS Health / Caremark": "priorauth@caremark.com",
+  "Highmark": "priorauth@highmark.com",
+  "Health Care Service Corporation (HCSC)": "priorauth@hcsc.net",
+  "Independence Blue Cross": "priorauth@ibx.com",
+  "Wellcare": "priorauth@wellcare.com",
+  "Amerigroup": "priorauth@amerigroup.com",
+  "CareSource": "priorauth@caresource.com",
+  "Oscar Health": "priorauth@hioscar.com",
+  "Bright Health": "priorauth@brighthealthplan.com",
+  "Devoted Health": "priorauth@devoted.com",
+  "Clover Health": "priorauth@cloverhealth.com",
+  "Alignment Healthcare": "priorauth@ahcusa.com",
+  "Friday Health Plans": "priorauth@fridayhealthplans.com",
+  "Ambetter": "priorauth@ambetter.com",
+  "Paramount Advantage": "priorauth@paramounthealthcare.com",
+  "SelectHealth": "priorauth@selecthealth.org",
+  "Priority Health": "priorauth@priorityhealth.com",
+  "Geisinger Health Plan": "priorauth@geisinger.edu",
+  "MVP Health Care": "priorauth@mvphealthcare.com",
+  "Blue Shield of California": "priorauth@blueshieldca.com",
+  "Premera Blue Cross": "priorauth@premera.com",
+  "Regence": "priorauth@regence.com",
+  "EmblemHealth": "priorauth@emblemhealth.com",
+  "Horizon Blue Cross Blue Shield": "priorauth@horizonblue.com",
+  "Florida Blue": "priorauth@floridablue.com",
+  "CareFirst BlueCross BlueShield": "priorauth@carefirst.com",
+  "Medical Mutual": "priorauth@medmutual.com",
+  "HAP (Health Alliance Plan)": "priorauth@hap.org",
+};
+
+export async function sendPayerSubmission({
+  payerEmail,
+  payerName,
+  authId,
+  patient,
+  dob,
+  cpt,
+  procedureName,
+  icd,
+  dx,
+  physician,
+  practiceName,
+  urgency,
+  notes,
+}: {
+  payerEmail: string;
+  payerName: string;
+  authId: string;
+  patient: string;
+  dob: string;
+  cpt: string;
+  procedureName: string;
+  icd: string;
+  dx: string;
+  physician: string;
+  practiceName: string;
+  urgency: string;
+  notes?: string | null;
+}): Promise<{ id: string }> {
+  const today = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+  const urgencyBadge = urgency === "urgent"
+    ? '<span style="display:inline-block;background:#dc2626;color:#fff;padding:3px 12px;border-radius:4px;font-size:12px;font-weight:700;letter-spacing:1px;">URGENT</span>'
+    : urgency === "emergency"
+    ? '<span style="display:inline-block;background:#7c2d12;color:#fff;padding:3px 12px;border-radius:4px;font-size:12px;font-weight:700;letter-spacing:1px;">EMERGENCY</span>'
+    : '<span style="display:inline-block;background:#16a34a;color:#fff;padding:3px 12px;border-radius:4px;font-size:12px;font-weight:700;">STANDARD</span>';
+
+  const html = `
+<!DOCTYPE html>
+<html>
+<body style="margin:0;padding:0;background:#f4f6f9;font-family:'Segoe UI',Arial,sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6f9;padding:40px 20px;">
+    <tr><td align="center">
+      <table width="650" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 4px 6px rgba(0,0,0,0.07);">
+        <tr><td style="background:linear-gradient(135deg,#0f1b2d,#1a3a5c);padding:28px 40px;">
+          <table width="100%"><tr>
+            <td><h1 style="color:#fff;margin:0;font-size:22px;font-weight:800;">ARGILETTE</h1>
+            <p style="color:rgba(255,255,255,0.5);margin:2px 0 0;font-size:10px;letter-spacing:3px;">MEDAUTH</p></td>
+            <td align="right" style="vertical-align:middle;">${urgencyBadge}</td>
+          </tr></table>
+        </td></tr>
+
+        <tr><td style="padding:32px 40px 16px;">
+          <h2 style="color:#1a1a2e;margin:0 0 4px;font-size:20px;">Prior Authorization Request</h2>
+          <p style="color:#64748b;font-size:13px;margin:0;">Authorization ID: <strong style="color:#1a1a2e;">${authId}</strong> &nbsp;|&nbsp; Date: ${today}</p>
+        </td></tr>
+
+        <tr><td style="padding:0 40px;">
+          <table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;margin:16px 0;">
+            <tr style="background:#f8fafc;">
+              <td colspan="2" style="padding:10px 16px;font-size:12px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid #e2e8f0;">Patient Information</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:14px;color:#64748b;width:40%;border-bottom:1px solid #f1f5f9;">Patient Name</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;border-bottom:1px solid #f1f5f9;">${patient}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:14px;color:#64748b;border-bottom:1px solid #f1f5f9;">Date of Birth</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;border-bottom:1px solid #f1f5f9;">${dob}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:14px;color:#64748b;">Ordering Physician</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;">${physician}</td>
+            </tr>
+          </table>
+        </td></tr>
+
+        <tr><td style="padding:0 40px;">
+          <table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;margin:0 0 16px;">
+            <tr style="background:#f8fafc;">
+              <td colspan="2" style="padding:10px 16px;font-size:12px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid #e2e8f0;">Procedure &amp; Diagnosis</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:14px;color:#64748b;width:40%;border-bottom:1px solid #f1f5f9;">CPT Code</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;border-bottom:1px solid #f1f5f9;">${cpt}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:14px;color:#64748b;border-bottom:1px solid #f1f5f9;">Procedure</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;border-bottom:1px solid #f1f5f9;">${procedureName}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:14px;color:#64748b;border-bottom:1px solid #f1f5f9;">ICD-10 Code</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;border-bottom:1px solid #f1f5f9;">${icd}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:14px;color:#64748b;">Diagnosis</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;">${dx}</td>
+            </tr>
+          </table>
+        </td></tr>
+
+        <tr><td style="padding:0 40px;">
+          <table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;margin:0 0 16px;">
+            <tr style="background:#f8fafc;">
+              <td colspan="2" style="padding:10px 16px;font-size:12px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid #e2e8f0;">Request Details</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:14px;color:#64748b;width:40%;border-bottom:1px solid #f1f5f9;">Insurance Payer</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;border-bottom:1px solid #f1f5f9;">${payerName}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:14px;color:#64748b;border-bottom:1px solid #f1f5f9;">Requesting Practice</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;border-bottom:1px solid #f1f5f9;">${practiceName}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:14px;color:#64748b;${notes ? 'border-bottom:1px solid #f1f5f9;' : ''}">Urgency</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;${notes ? 'border-bottom:1px solid #f1f5f9;' : ''}">${urgency.charAt(0).toUpperCase() + urgency.slice(1)}</td>
+            </tr>
+            ${notes ? `<tr>
+              <td style="padding:12px 16px;font-size:14px;color:#64748b;vertical-align:top;">Clinical Notes</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;line-height:1.5;">${notes.replace(/\n/g, "<br>")}</td>
+            </tr>` : ""}
+          </table>
+        </td></tr>
+
+        <tr><td style="padding:16px 40px 32px;">
+          <p style="color:#64748b;font-size:13px;line-height:1.6;margin:0;">
+            This prior authorization request has been submitted electronically via ARGILETTE MedAuth on behalf of the requesting provider. 
+            Please process this request and respond with your determination. For questions regarding this submission, 
+            please contact the requesting practice directly.
+          </p>
+        </td></tr>
+
+        <tr><td style="background:#f8fafc;padding:20px 40px;border-top:1px solid #e2e8f0;">
+          <table width="100%"><tr>
+            <td style="color:#94a3b8;font-size:11px;">ARGILETTE MedAuth<br>Enterprise Prior Authorization Platform</td>
+            <td align="right" style="color:#94a3b8;font-size:11px;">HIPAA Compliant<br>Secure Electronic Submission</td>
+          </tr></table>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+
+  const urgencyPrefix = urgency === "urgent" ? "[URGENT] " : urgency === "emergency" ? "[EMERGENCY] " : "";
+  return await sendEmail({
+    to: payerEmail,
+    subject: `${urgencyPrefix}Prior Authorization Request — ${authId} — ${patient} — CPT ${cpt}`,
+    html,
+  });
+}

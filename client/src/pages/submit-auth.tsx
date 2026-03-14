@@ -147,11 +147,27 @@ export default function SubmitAuth() {
 
   const mutation = useMutation({
     mutationFn: async (data: typeof form) => {
-      await apiRequest("POST", "/api/authorizations", data);
+      const res = await apiRequest("POST", "/api/authorizations", data);
+      return await res.json();
     },
-    onSuccess: () => {
+    onSuccess: (result: any) => {
       queryClient.invalidateQueries({ queryKey: ["/api/authorizations"] });
-      toast({ title: "Authorization Submitted", description: "Your prior authorization has been submitted successfully." });
+      const payerInfo = form.payer ? PAYER_DATA[form.payer] : null;
+      const payerEmail = payerInfo?.priorAuthEmail;
+      if (result.payerSubmittedAt || (payerEmail && !result.payerSubmissionError)) {
+        toast({
+          title: "Sent to " + form.payer,
+          description: `Authorization ${result.authId} submitted directly to ${payerEmail}. Expected response in ~${payerInfo?.days || 3} business days.`,
+        });
+      } else if (result.payerSubmissionError) {
+        toast({
+          title: "Authorization Saved",
+          description: `Saved to your dashboard but could not send to payer: ${result.payerSubmissionError}`,
+          variant: "destructive",
+        });
+      } else {
+        toast({ title: "Authorization Submitted", description: "Your prior authorization has been submitted successfully." });
+      }
       setForm({
         patient: "",
         dob: "",
@@ -306,10 +322,13 @@ export default function SubmitAuth() {
                 )}
                 <div className="text-xs">
                   <p className="font-medium">
-                    {form.payer}: {selectedPayer.rate}% approval rate &middot; ~{selectedPayer.days} day turnaround
+                    {form.payer}: {selectedPayer.rate}% approval rate · ~{selectedPayer.days} day turnaround
                   </p>
                   <p className="mt-1 text-muted-foreground">
                     Common denials: {selectedPayer.denials[0]}
+                  </p>
+                  <p className="mt-1 font-medium text-primary">
+                    Direct submission to: {selectedPayer.priorAuthEmail}
                   </p>
                 </div>
               </div>
@@ -411,7 +430,7 @@ export default function SubmitAuth() {
             ) : (
               <Send className="w-4 h-4 mr-2" />
             )}
-            Submit Authorization
+            {form.payer ? `Submit & Send to ${form.payer}` : "Submit Authorization"}
           </Button>
         </div>
       </form>

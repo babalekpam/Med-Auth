@@ -54,8 +54,10 @@ export const authorizations = pgTable("authorizations", {
   physician:  text("physician").notNull(),
   risk:       integer("risk").notNull().default(0),
   notes:      text("notes"),
-  submitted:  timestamp("submitted").notNull().defaultNow(),
-  updatedAt:  timestamp("updated_at").notNull().defaultNow(),
+  submitted:          timestamp("submitted").notNull().defaultNow(),
+  updatedAt:          timestamp("updated_at").notNull().defaultNow(),
+  payerSubmittedAt:   timestamp("payer_submitted_at"),
+  payerSubmissionId:  text("payer_submission_id"),
 });
 
 // ─── CPT / ICD / CODE PAIRS ───────────────────────────────────────────────────

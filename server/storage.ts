@@ -51,6 +51,7 @@ export interface IStorage {
   deleteAuthorization(id: string, practiceId: string): Promise<boolean>;
   getAllAuthorizations(): Promise<Authorization[]>;
   updateAuthorizationStatusAdmin(id: string, status: string): Promise<Authorization | undefined>;
+  markPayerSubmitted(id: string, submissionId: string): Promise<void>;
 
   // Analytics — scoped to practiceId
   getAnalyticsByPractice(practiceId: string): Promise<{
@@ -349,6 +350,12 @@ export class DatabaseStorage implements IStorage {
       .where(eq(authorizations.id, id))
       .returning();
     return updated;
+  }
+
+  async markPayerSubmitted(id: string, submissionId: string): Promise<void> {
+    await db.update(authorizations)
+      .set({ payerSubmittedAt: new Date(), payerSubmissionId: submissionId })
+      .where(eq(authorizations.id, id));
   }
 }
 
