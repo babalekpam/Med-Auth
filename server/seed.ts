@@ -19,6 +19,18 @@ export async function seedDatabase() {
     console.log(`Cleaned up ${legacyAuths.length} legacy demo authorizations.`);
   }
 
+  const legacyUsers = await db.select().from(users).where(eq(users.practiceId, "legacy"));
+  for (const u of legacyUsers) {
+    const practiceName = u.practiceName || `${u.firstName}'s Practice`;
+    const [practice] = await db.insert(practices).values({
+      name: practiceName,
+      plan: "enterprise",
+      ownerId: u.id,
+    }).returning();
+    await db.update(users).set({ practiceId: practice!.id }).where(eq(users.id, u.id));
+    console.log(`Repaired legacy practiceId for ${u.email} -> practice ${practice!.id} (${practiceName})`);
+  }
+
   const unverifiedUsers = await db.select({ id: users.id }).from(users).where(eq(users.emailVerified, false));
   for (const u of unverifiedUsers) {
     const [hasToken] = await db.select({ id: emailVerifications.id }).from(emailVerifications).where(eq(emailVerifications.userId, u.id)).limit(1);
