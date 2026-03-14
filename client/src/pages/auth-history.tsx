@@ -22,7 +22,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { STATUS_COLORS } from "@/lib/constants";
 import type { Authorization } from "@shared/schema";
-import { Search, Filter, Clock, User, Stethoscope, Building2, Calendar, FileText, CheckCircle2, XCircle, AlertCircle } from "lucide-react";
+import { Search, Filter, Clock, User, Stethoscope, Building2, Calendar, FileText, CheckCircle2, XCircle, AlertCircle, ShieldCheck } from "lucide-react";
 import { format } from "date-fns";
 
 export default function AuthHistory() {
@@ -218,6 +218,48 @@ export default function AuthHistory() {
                     <p className="text-sm">{selectedAuth.notes}</p>
                   </div>
                 )}
+              </div>
+
+              {(selectedAuth.memberId || selectedAuth.groupNumber || selectedAuth.planType) && (
+                <div className="border-t pt-4">
+                  <div className="flex items-center gap-2 mb-3">
+                    <ShieldCheck className="w-4 h-4 text-primary" />
+                    <p className="text-xs font-semibold uppercase tracking-wider text-primary">Insurance Coverage</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 text-sm">
+                    {selectedAuth.memberId && (
+                      <div data-testid="detail-member-id">
+                        <p className="text-xs text-muted-foreground mb-0.5">Member / Policy ID</p>
+                        <p className="font-mono font-medium">{selectedAuth.memberId}</p>
+                      </div>
+                    )}
+                    {selectedAuth.groupNumber && (
+                      <div data-testid="detail-group-number">
+                        <p className="text-xs text-muted-foreground mb-0.5">Group Number</p>
+                        <p className="font-mono font-medium">{selectedAuth.groupNumber}</p>
+                      </div>
+                    )}
+                    {selectedAuth.planType && (
+                      <div data-testid="detail-plan-type">
+                        <p className="text-xs text-muted-foreground mb-0.5">Plan Type</p>
+                        <p>{selectedAuth.planType}</p>
+                      </div>
+                    )}
+                    <div data-testid="detail-subscriber">
+                      <p className="text-xs text-muted-foreground mb-0.5">Subscriber</p>
+                      <p>{selectedAuth.subscriberName || "Self (Patient)"}</p>
+                    </div>
+                    {selectedAuth.subscriberDob && (
+                      <div data-testid="detail-subscriber-dob">
+                        <p className="text-xs text-muted-foreground mb-0.5">Subscriber DOB</p>
+                        <p>{selectedAuth.subscriberDob}</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-3 text-sm">
                 <div>
                   <p className="text-xs text-muted-foreground mb-0.5">Submitted</p>
                   <p className="text-sm">{format(new Date(selectedAuth.submitted), "MMM d, yyyy 'at' h:mm a")}</p>
