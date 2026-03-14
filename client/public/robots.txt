@@ -1,0 +1,20 @@
+User-agent: *
+Allow: /
+Disallow: /submit
+Disallow: /history
+Disallow: /appeals
+Disallow: /analytics
+Disallow: /settings
+Disallow: /billing
+Disallow: /team
+Disallow: /admin
+Disallow: /risk-analyzer
+Disallow: /payer-intel
+Disallow: /auto-appeals
+Disallow: /denial-intel
+Disallow: /policy-alerts
+Disallow: /hipaa
+Disallow: /verify-email
+Disallow: /reset-password
+
+Sitemap: https://tmbds.com/sitemap.xml
