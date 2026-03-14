@@ -4,6 +4,10 @@ const RESEND_API_KEY = process.env.RESEND_API_KEY;
 const FROM_EMAIL = "info@track-med.com";
 const FROM_NAME = "ARGILETTE MedAuth";
 
+function escHtml(str: string): string {
+  return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
 async function sendEmail({ to, subject, html, replyTo, headers }: { to: string; subject: string; html: string; replyTo?: string; headers?: Record<string, string> }) {
   const payload: Record<string, any> = {
     from: `${FROM_NAME} <${FROM_EMAIL}>`,
@@ -196,6 +200,145 @@ export const PAYER_EMAILS: Record<string, string> = {
   "HAP (Health Alliance Plan)": "priorauth@hap.org",
 };
 
+export async function sendAppealEmail({
+  payerEmail,
+  payerName,
+  authId,
+  patient,
+  dob,
+  cpt,
+  procedureName,
+  icd,
+  dx,
+  physician,
+  practiceName,
+  practiceEmail,
+  urgency,
+  appealText,
+}: {
+  payerEmail: string;
+  payerName: string;
+  authId: string;
+  patient: string;
+  dob: string;
+  cpt: string;
+  procedureName: string;
+  icd: string;
+  dx: string;
+  physician: string;
+  practiceName: string;
+  practiceEmail?: string;
+  urgency: string;
+  appealText: string;
+}): Promise<{ id: string }> {
+  const today = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+  const urgencyBadge = urgency === "urgent"
+    ? '<span style="display:inline-block;background:#dc2626;color:#fff;padding:3px 12px;border-radius:4px;font-size:12px;font-weight:700;letter-spacing:1px;">URGENT</span>'
+    : urgency === "emergency"
+    ? '<span style="display:inline-block;background:#7c2d12;color:#fff;padding:3px 12px;border-radius:4px;font-size:12px;font-weight:700;letter-spacing:1px;">EMERGENCY</span>'
+    : '<span style="display:inline-block;background:#f59e0b;color:#fff;padding:3px 12px;border-radius:4px;font-size:12px;font-weight:700;">APPEAL</span>';
+
+  const ePatient = escHtml(patient);
+  const eDob = escHtml(dob);
+  const eCpt = escHtml(cpt);
+  const eProcedure = escHtml(procedureName);
+  const eIcd = escHtml(icd);
+  const eDx = escHtml(dx);
+  const ePhysician = escHtml(physician);
+  const ePractice = escHtml(practiceName);
+  const eAuthId = escHtml(authId);
+  const eAppealText = escHtml(appealText).replace(/\n/g, "<br>");
+
+  const html = `
+<!DOCTYPE html>
+<html>
+<body style="margin:0;padding:0;background:#f4f6f9;font-family:'Segoe UI',Arial,sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6f9;padding:40px 20px;">
+    <tr><td align="center">
+      <table width="650" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 4px 6px rgba(0,0,0,0.07);">
+        <tr><td style="background:linear-gradient(135deg,#7c2d12,#b45309);padding:28px 40px;">
+          <table width="100%"><tr>
+            <td><h1 style="color:#fff;margin:0;font-size:22px;font-weight:800;">ARGILETTE</h1>
+            <p style="color:rgba(255,255,255,0.5);margin:2px 0 0;font-size:10px;letter-spacing:3px;">MEDAUTH</p></td>
+            <td align="right" style="vertical-align:middle;">${urgencyBadge}</td>
+          </tr></table>
+        </td></tr>
+
+        <tr><td style="padding:32px 40px 16px;">
+          <h2 style="color:#1a1a2e;margin:0 0 4px;font-size:20px;">Appeal of Prior Authorization Denial</h2>
+          <p style="color:#64748b;font-size:13px;margin:0;">Authorization ID: <strong style="color:#1a1a2e;">${eAuthId}</strong> &nbsp;|&nbsp; Date: ${today}</p>
+        </td></tr>
+
+        <tr><td style="padding:0 40px;">
+          <table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;margin:16px 0;">
+            <tr style="background:#fef3c7;">
+              <td colspan="2" style="padding:10px 16px;font-size:12px;font-weight:700;color:#92400e;text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid #e2e8f0;">Appeal Summary</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:14px;color:#64748b;width:40%;border-bottom:1px solid #f1f5f9;">Patient</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;border-bottom:1px solid #f1f5f9;">${ePatient}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:14px;color:#64748b;border-bottom:1px solid #f1f5f9;">DOB</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;border-bottom:1px solid #f1f5f9;">${eDob}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:14px;color:#64748b;border-bottom:1px solid #f1f5f9;">Procedure</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;border-bottom:1px solid #f1f5f9;">CPT ${eCpt} — ${eProcedure}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:14px;color:#64748b;border-bottom:1px solid #f1f5f9;">Diagnosis</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;border-bottom:1px solid #f1f5f9;">ICD-10 ${eIcd} — ${eDx}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:14px;color:#64748b;">Requesting Practice</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;">${ePractice}</td>
+            </tr>
+          </table>
+        </td></tr>
+
+        <tr><td style="padding:0 40px;">
+          <div style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;margin:0 0 16px;">
+            <div style="background:#f8fafc;padding:10px 16px;font-size:12px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid #e2e8f0;">Appeal Letter</div>
+            <div style="padding:20px 16px;font-size:14px;color:#1a1a2e;line-height:1.7;">
+              ${eAppealText}
+            </div>
+          </div>
+        </td></tr>
+
+        <tr><td style="padding:16px 40px 32px;">
+          <p style="color:#64748b;font-size:13px;line-height:1.6;margin:0;">
+            This appeal has been submitted electronically via ARGILETTE MedAuth on behalf of the requesting provider.
+            Please review this appeal and respond with your determination. For questions, please contact the requesting practice directly.
+          </p>
+        </td></tr>
+
+        <tr><td style="background:#f8fafc;padding:20px 40px;border-top:1px solid #e2e8f0;">
+          <table width="100%"><tr>
+            <td style="color:#94a3b8;font-size:11px;">ARGILETTE MedAuth<br>Enterprise Prior Authorization Platform</td>
+            <td align="right" style="color:#94a3b8;font-size:11px;">HIPAA Compliant<br>Secure Electronic Submission</td>
+          </tr></table>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+
+  const urgencyPrefix = urgency === "urgent" ? "[URGENT] " : urgency === "emergency" ? "[EMERGENCY] " : "";
+  return await sendEmail({
+    to: payerEmail,
+    subject: `${urgencyPrefix}APPEAL — Prior Authorization ${authId} — ${practiceName} — ${patient} — CPT ${cpt}`,
+    html,
+    replyTo: practiceEmail || FROM_EMAIL,
+    headers: {
+      "X-Entity-Ref-ID": `appeal-${authId}`,
+      "X-Mailer": "ARGILETTE-MedAuth",
+      "List-Unsubscribe": `<mailto:${FROM_EMAIL}?subject=unsubscribe>`,
+    },
+  });
+}
+
 export async function sendPayerSubmission({
   payerEmail,
   payerName,
@@ -234,6 +377,18 @@ export async function sendPayerSubmission({
     ? '<span style="display:inline-block;background:#7c2d12;color:#fff;padding:3px 12px;border-radius:4px;font-size:12px;font-weight:700;letter-spacing:1px;">EMERGENCY</span>'
     : '<span style="display:inline-block;background:#16a34a;color:#fff;padding:3px 12px;border-radius:4px;font-size:12px;font-weight:700;">STANDARD</span>';
 
+  const ePatient = escHtml(patient);
+  const eDob = escHtml(dob);
+  const eCpt = escHtml(cpt);
+  const eProcedure = escHtml(procedureName);
+  const eIcd = escHtml(icd);
+  const eDx = escHtml(dx);
+  const ePhysician = escHtml(physician);
+  const ePractice = escHtml(practiceName);
+  const eAuthId = escHtml(authId);
+  const ePayerName = escHtml(payerName);
+  const eNotes = notes ? escHtml(notes).replace(/\n/g, "<br>") : null;
+
   const html = `
 <!DOCTYPE html>
 <html>
@@ -251,7 +406,7 @@ export async function sendPayerSubmission({
 
         <tr><td style="padding:32px 40px 16px;">
           <h2 style="color:#1a1a2e;margin:0 0 4px;font-size:20px;">Prior Authorization Request</h2>
-          <p style="color:#64748b;font-size:13px;margin:0;">Authorization ID: <strong style="color:#1a1a2e;">${authId}</strong> &nbsp;|&nbsp; Date: ${today}</p>
+          <p style="color:#64748b;font-size:13px;margin:0;">Authorization ID: <strong style="color:#1a1a2e;">${eAuthId}</strong> &nbsp;|&nbsp; Date: ${today}</p>
         </td></tr>
 
         <tr><td style="padding:0 40px;">
@@ -261,15 +416,15 @@ export async function sendPayerSubmission({
             </tr>
             <tr>
               <td style="padding:12px 16px;font-size:14px;color:#64748b;width:40%;border-bottom:1px solid #f1f5f9;">Patient Name</td>
-              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;border-bottom:1px solid #f1f5f9;">${patient}</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;border-bottom:1px solid #f1f5f9;">${ePatient}</td>
             </tr>
             <tr>
               <td style="padding:12px 16px;font-size:14px;color:#64748b;border-bottom:1px solid #f1f5f9;">Date of Birth</td>
-              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;border-bottom:1px solid #f1f5f9;">${dob}</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;border-bottom:1px solid #f1f5f9;">${eDob}</td>
             </tr>
             <tr>
               <td style="padding:12px 16px;font-size:14px;color:#64748b;">Ordering Physician</td>
-              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;">${physician}</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;">${ePhysician}</td>
             </tr>
           </table>
         </td></tr>
@@ -281,19 +436,19 @@ export async function sendPayerSubmission({
             </tr>
             <tr>
               <td style="padding:12px 16px;font-size:14px;color:#64748b;width:40%;border-bottom:1px solid #f1f5f9;">CPT Code</td>
-              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;border-bottom:1px solid #f1f5f9;">${cpt}</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;border-bottom:1px solid #f1f5f9;">${eCpt}</td>
             </tr>
             <tr>
               <td style="padding:12px 16px;font-size:14px;color:#64748b;border-bottom:1px solid #f1f5f9;">Procedure</td>
-              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;border-bottom:1px solid #f1f5f9;">${procedureName}</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;border-bottom:1px solid #f1f5f9;">${eProcedure}</td>
             </tr>
             <tr>
               <td style="padding:12px 16px;font-size:14px;color:#64748b;border-bottom:1px solid #f1f5f9;">ICD-10 Code</td>
-              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;border-bottom:1px solid #f1f5f9;">${icd}</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;border-bottom:1px solid #f1f5f9;">${eIcd}</td>
             </tr>
             <tr>
               <td style="padding:12px 16px;font-size:14px;color:#64748b;">Diagnosis</td>
-              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;">${dx}</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;">${eDx}</td>
             </tr>
           </table>
         </td></tr>
@@ -305,19 +460,19 @@ export async function sendPayerSubmission({
             </tr>
             <tr>
               <td style="padding:12px 16px;font-size:14px;color:#64748b;width:40%;border-bottom:1px solid #f1f5f9;">Insurance Payer</td>
-              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;border-bottom:1px solid #f1f5f9;">${payerName}</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;border-bottom:1px solid #f1f5f9;">${ePayerName}</td>
             </tr>
             <tr>
               <td style="padding:12px 16px;font-size:14px;color:#64748b;border-bottom:1px solid #f1f5f9;">Requesting Practice</td>
-              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;border-bottom:1px solid #f1f5f9;">${practiceName}</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;border-bottom:1px solid #f1f5f9;">${ePractice}</td>
             </tr>
             <tr>
-              <td style="padding:12px 16px;font-size:14px;color:#64748b;${notes ? 'border-bottom:1px solid #f1f5f9;' : ''}">Urgency</td>
-              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;${notes ? 'border-bottom:1px solid #f1f5f9;' : ''}">${urgency.charAt(0).toUpperCase() + urgency.slice(1)}</td>
+              <td style="padding:12px 16px;font-size:14px;color:#64748b;${eNotes ? 'border-bottom:1px solid #f1f5f9;' : ''}">Urgency</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;font-weight:600;${eNotes ? 'border-bottom:1px solid #f1f5f9;' : ''}">${urgency.charAt(0).toUpperCase() + urgency.slice(1)}</td>
             </tr>
-            ${notes ? `<tr>
+            ${eNotes ? `<tr>
               <td style="padding:12px 16px;font-size:14px;color:#64748b;vertical-align:top;">Clinical Notes</td>
-              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;line-height:1.5;">${notes.replace(/\n/g, "<br>")}</td>
+              <td style="padding:12px 16px;font-size:14px;color:#1a1a2e;line-height:1.5;">${eNotes}</td>
             </tr>` : ""}
           </table>
         </td></tr>

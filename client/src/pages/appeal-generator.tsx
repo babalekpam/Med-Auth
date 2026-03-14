@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,9 @@ import {
   ChevronRight,
   ScrollText,
   CheckCircle,
+  Send,
+  Loader2,
+  Mail,
 } from "lucide-react";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
@@ -137,6 +141,7 @@ function AuthCard({
 export default function AppealGenerator() {
   const [selectedAuthId, setSelectedAuthId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [appealSent, setAppealSent] = useState(false);
   const { toast } = useToast();
 
   const { data: allAuths, isLoading } = useQuery<Authorization[]>({
@@ -149,6 +154,32 @@ export default function AppealGenerator() {
 
   const selectedAuth = deniedAuths.find((a) => a.id === selectedAuthId) || null;
   const appealLetter = selectedAuth ? generateAppealLetter(selectedAuth) : null;
+  const selectedPayerData = selectedAuth ? PAYER_DATA[selectedAuth.payer] : null;
+
+  const sendAppealMutation = useMutation({
+    mutationFn: async ({ authId, appealText }: { authId: string; appealText: string }) => {
+      const res = await apiRequest("POST", `/api/authorizations/${authId}/send-appeal`, { appealText });
+      return await res.json();
+    },
+    onSuccess: (result: any) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/authorizations"] });
+      setAppealSent(true);
+      const statusMsg = result.statusUpdated ? ' Status updated to "Appealing."' : "";
+      toast({
+        title: "Appeal Sent to " + (selectedAuth?.payer || "Payer"),
+        description: `Appeal emailed to ${result.payerEmail}.${statusMsg}`,
+      });
+      setTimeout(() => setAppealSent(false), 4000);
+    },
+    onError: (err: any) => {
+      toast({ title: "Failed to Send Appeal", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const handleSendAppeal = () => {
+    if (!selectedAuth || !appealLetter) return;
+    sendAppealMutation.mutate({ authId: selectedAuth.id, appealText: appealLetter });
+  };
 
   const handleCopy = async () => {
     if (!appealLetter) return;
@@ -260,21 +291,38 @@ export default function AppealGenerator() {
 
         <div className="xl:col-span-2">
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between gap-2 pb-4">
+            <CardHeader className="flex flex-row items-center justify-between gap-2 pb-4 flex-wrap">
               <div className="flex items-center gap-2">
                 <FileText className="w-4 h-4 text-muted-foreground" />
                 <h3 className="font-semibold text-sm">Appeal Letter Preview</h3>
               </div>
               {appealLetter && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={handleCopy}
-                  data-testid="button-copy-letter"
-                >
-                  {copied ? <Check className="w-4 h-4 mr-1" /> : <Copy className="w-4 h-4 mr-1" />}
-                  {copied ? "Copied" : "Copy Letter"}
-                </Button>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={handleCopy}
+                    data-testid="button-copy-letter"
+                  >
+                    {copied ? <Check className="w-4 h-4 mr-1" /> : <Copy className="w-4 h-4 mr-1" />}
+                    {copied ? "Copied" : "Copy Letter"}
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={handleSendAppeal}
+                    disabled={sendAppealMutation.isPending || appealSent}
+                    data-testid="button-send-appeal"
+                  >
+                    {sendAppealMutation.isPending ? (
+                      <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+                    ) : appealSent ? (
+                      <Check className="w-4 h-4 mr-1" />
+                    ) : (
+                      <Send className="w-4 h-4 mr-1" />
+                    )}
+                    {sendAppealMutation.isPending ? "Sending..." : appealSent ? "Sent!" : `Send to ${selectedAuth?.payer || "Payer"}`}
+                  </Button>
+                </div>
               )}
             </CardHeader>
             <CardContent>
@@ -287,11 +335,20 @@ export default function AppealGenerator() {
                   </p>
                 </div>
               ) : (
-                <div
-                  className="bg-muted/30 rounded-lg p-6 font-mono text-xs leading-relaxed whitespace-pre-wrap max-h-[600px] overflow-y-auto"
-                  data-testid="appeal-letter-content"
-                >
-                  {appealLetter}
+                <div className="space-y-4">
+                  {selectedPayerData?.priorAuthEmail && (
+                    <div className="flex items-center gap-2 text-xs bg-muted/50 rounded-lg px-3 py-2" data-testid="appeal-payer-email-info">
+                      <Mail className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
+                      <span className="text-muted-foreground">Appeal will be sent to:</span>
+                      <span className="font-medium">{selectedPayerData.priorAuthEmail}</span>
+                    </div>
+                  )}
+                  <div
+                    className="bg-muted/30 rounded-lg p-6 font-mono text-xs leading-relaxed whitespace-pre-wrap max-h-[600px] overflow-y-auto"
+                    data-testid="appeal-letter-content"
+                  >
+                    {appealLetter}
+                  </div>
                 </div>
               )}
             </CardContent>

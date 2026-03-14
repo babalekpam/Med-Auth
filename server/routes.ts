@@ -9,7 +9,7 @@ import connectPgSimple from "connect-pg-simple";
 import passport from "passport";
 import { Strategy as GoogleStrategy } from "passport-google-oauth20";
 import { suggestMedicalCodes, analyzeRiskAI, generateAppealLetterAI } from "./ai";
-import { sendVerificationEmail, sendPasswordResetEmail, generateToken, getTokenExpiry, sendPayerSubmission, PAYER_EMAILS } from "./email";
+import { sendVerificationEmail, sendPasswordResetEmail, generateToken, getTokenExpiry, sendPayerSubmission, sendAppealEmail, PAYER_EMAILS } from "./email";
 import { createCheckoutSession, cancelSubscription, createPortalSession, handleWebhook } from "./stripe";
 import { registerTrackerRoutes } from "./tracker-routes";
 
@@ -281,6 +281,66 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       if (!deleted) return res.status(404).json({ message: "Not found or access denied" });
       res.json({ deleted: true });
     } catch(e: any) { res.status(500).json({ message: e.message }); }
+  });
+
+  app.post("/api/authorizations/:id/send-appeal", requireAuth, async (req, res) => {
+    try {
+      const user = await storage.getUser(req.session.userId!);
+      if (!user) return res.status(401).json({ message: "Not found" });
+      const auth = await storage.getAuthorization(req.params.id);
+      if (!auth) return res.status(404).json({ message: "Authorization not found" });
+      if (user.role !== "superadmin" && auth.practiceId !== user.practiceId)
+        return res.status(403).json({ message: "Access denied" });
+
+      if (auth.status !== "denied" && auth.status !== "appealing")
+        return res.status(409).json({ message: `Cannot appeal an authorization with status "${auth.status}". Only denied or appealing authorizations can be appealed.` });
+
+      const { appealText } = req.body;
+      if (!appealText || typeof appealText !== "string")
+        return res.status(400).json({ message: "Appeal text is required" });
+
+      const payerEmail = PAYER_EMAILS[auth.payer];
+      if (!payerEmail)
+        return res.status(400).json({ message: `No email configured for ${auth.payer}` });
+
+      let senderPracticeName = user.practiceName;
+      let senderEmail = user.email;
+      if (user.role === "superadmin" && auth.practiceId !== user.practiceId) {
+        const practice = await storage.getPractice(auth.practiceId);
+        if (practice) {
+          senderPracticeName = practice.name;
+          const owner = practice.ownerId ? await storage.getUser(practice.ownerId) : null;
+          if (owner) senderEmail = owner.email;
+        }
+      }
+
+      const emailResult = await sendAppealEmail({
+        payerEmail,
+        payerName: auth.payer,
+        authId: auth.authId,
+        patient: auth.patient,
+        dob: auth.dob,
+        cpt: auth.cpt,
+        procedureName: auth.procedure,
+        icd: auth.icd,
+        dx: auth.dx,
+        physician: auth.physician,
+        practiceName: senderPracticeName,
+        practiceEmail: senderEmail,
+        urgency: auth.urgency,
+        appealText,
+      });
+
+      if (auth.status === "denied") {
+        await storage.updateAuthorizationStatus(req.params.id, user.role === "superadmin" ? "__super__" : user.practiceId, "appealing");
+      }
+
+      const statusUpdated = auth.status === "denied";
+      res.json({ sent: true, emailId: emailResult.id, payerEmail, statusUpdated });
+    } catch (e: any) {
+      console.error("[appeal-send]", e.message);
+      res.status(500).json({ message: e.message });
+    }
   });
 
   // Analytics — [TENANT]
