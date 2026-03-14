@@ -13,6 +13,12 @@ async function hashPassword(password: string): Promise<string> {
 }
 
 export async function seedDatabase() {
+  const legacyAuths = await db.select({ id: authorizations.id }).from(authorizations).where(eq(authorizations.practiceId, "legacy"));
+  if (legacyAuths.length > 0) {
+    await db.delete(authorizations).where(eq(authorizations.practiceId, "legacy"));
+    console.log(`Cleaned up ${legacyAuths.length} legacy demo authorizations.`);
+  }
+
   const unverifiedUsers = await db.select({ id: users.id }).from(users).where(eq(users.emailVerified, false));
   for (const u of unverifiedUsers) {
     const [hasToken] = await db.select({ id: emailVerifications.id }).from(emailVerifications).where(eq(emailVerifications.userId, u.id)).limit(1);
