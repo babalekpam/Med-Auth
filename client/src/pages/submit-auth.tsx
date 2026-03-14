@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/select";
 import { PAYER_LIST, PAYER_DATA } from "@/lib/constants";
 import { useCptCodes, useIcdCodes, useCodePairs } from "@/hooks/use-medical-codes";
-import { FileCheck, AlertTriangle, Info, Send, Loader2, Search, X } from "lucide-react";
+import { FileCheck, AlertTriangle, Info, Send, Loader2, Search, X, CheckCircle2, Timer } from "lucide-react";
 import type { CptCode, IcdCode } from "@shared/schema";
 
 function CodeSearchSelect({
@@ -180,6 +180,9 @@ export default function SubmitAuth() {
         physician: "",
         notes: "",
       });
+      setAutoSubmitPaused(false);
+      setAutoCountdown(null);
+      mutation.reset();
     },
     onError: (err: any) => {
       toast({ title: "Submission Failed", description: err.message, variant: "destructive" });
@@ -220,11 +223,67 @@ export default function SubmitAuth() {
     setForm({ ...form, icd: code, dx: icdItem?.description || "" });
   };
 
+  const [autoCountdown, setAutoCountdown] = useState<number | null>(null);
+  const [autoSubmitPaused, setAutoSubmitPaused] = useState(false);
+  const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
   const selectedPayer = form.payer ? PAYER_DATA[form.payer] : null;
   const riskLevel = selectedPayer ? (selectedPayer.rate < 70 ? "high" : selectedPayer.rate < 80 ? "medium" : "low") : null;
 
+  const isFormComplete = !!(
+    form.patient.trim() &&
+    form.dob &&
+    form.payer &&
+    form.cpt &&
+    form.procedure.trim() &&
+    form.icd &&
+    form.dx.trim() &&
+    form.physician.trim()
+  );
+
+  useEffect(() => {
+    if (isFormComplete && !mutation.isPending && !mutation.isSuccess && !autoSubmitPaused) {
+      setAutoCountdown(5);
+      countdownRef.current = setInterval(() => {
+        setAutoCountdown((prev) => {
+          if (prev === null) return null;
+          if (prev <= 1) {
+            if (countdownRef.current) clearInterval(countdownRef.current);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    } else {
+      if (countdownRef.current) clearInterval(countdownRef.current);
+      if (!isFormComplete) {
+        setAutoCountdown(null);
+        setAutoSubmitPaused(false);
+      }
+    }
+    return () => { if (countdownRef.current) clearInterval(countdownRef.current); };
+  }, [isFormComplete, mutation.isPending, mutation.isSuccess, autoSubmitPaused]);
+
+  useEffect(() => {
+    if (autoCountdown === 0 && isFormComplete && !mutation.isPending && !autoSubmitPaused) {
+      setAutoSubmitPaused(true);
+      mutation.mutate(form);
+      setAutoCountdown(null);
+    }
+  }, [autoCountdown]);
+
+  const cancelAutoSubmit = () => {
+    setAutoSubmitPaused(true);
+    setAutoCountdown(null);
+    if (countdownRef.current) clearInterval(countdownRef.current);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (mutation.isPending) return;
+    setAutoCountdown(null);
+    setAutoSubmitPaused(true);
+    if (countdownRef.current) clearInterval(countdownRef.current);
     mutation.mutate(form);
   };
 
@@ -423,15 +482,58 @@ export default function SubmitAuth() {
           </CardContent>
         </Card>
 
-        <div className="flex justify-end">
-          <Button type="submit" disabled={mutation.isPending} size="lg" data-testid="button-submit-auth">
-            {mutation.isPending ? (
-              <Loader2 className="w-4 h-4 animate-spin mr-2" />
-            ) : (
-              <Send className="w-4 h-4 mr-2" />
-            )}
-            {form.payer ? `Submit & Send to ${form.payer}` : "Submit Authorization"}
-          </Button>
+        {autoCountdown !== null && autoCountdown > 0 && (
+          <Card className="border-primary/30 bg-primary/5" data-testid="auto-submit-banner">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between gap-4 flex-wrap">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-md bg-primary/10 flex items-center justify-center flex-shrink-0">
+                    <Timer className="w-5 h-5 text-primary" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold">Auto-submitting in {autoCountdown}s</p>
+                    <p className="text-xs text-muted-foreground">
+                      All fields complete — sending to {form.payer || "payer"}
+                    </p>
+                  </div>
+                </div>
+                <Button type="button" variant="outline" size="sm" onClick={cancelAutoSubmit} data-testid="button-cancel-auto">
+                  Cancel
+                </Button>
+              </div>
+              <div className="mt-3 h-1.5 bg-muted rounded-full">
+                <div
+                  className="h-full bg-primary rounded-full transition-all duration-1000"
+                  style={{ width: `${((5 - autoCountdown) / 5) * 100}%` }}
+                />
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        <div className="flex items-center justify-between gap-4 flex-wrap">
+          {isFormComplete && !autoCountdown && !mutation.isPending && (
+            <div className="flex items-center gap-2 text-xs text-emerald-600 dark:text-emerald-400" data-testid="form-ready-indicator">
+              <CheckCircle2 className="w-4 h-4" />
+              <span className="font-medium">All fields complete — ready to submit</span>
+            </div>
+          )}
+          {!isFormComplete && (
+            <div className="flex items-center gap-2 text-xs text-muted-foreground" data-testid="form-incomplete-indicator">
+              <Info className="w-3.5 h-3.5" />
+              <span>Fill all required fields to auto-submit</span>
+            </div>
+          )}
+          <div className="ml-auto">
+            <Button type="submit" disabled={mutation.isPending} size="lg" data-testid="button-submit-auth">
+              {mutation.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin mr-2" />
+              ) : (
+                <Send className="w-4 h-4 mr-2" />
+              )}
+              {form.payer ? `Submit & Send to ${form.payer}` : "Submit Authorization"}
+            </Button>
+          </div>
         </div>
       </form>
     </div>
