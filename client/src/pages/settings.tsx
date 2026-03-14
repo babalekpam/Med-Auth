@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -19,8 +19,11 @@ import {
   Bell,
   Shield,
   Save,
+  Loader2,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
 export default function Settings() {
   const { user } = useAuth();
@@ -30,6 +33,15 @@ export default function Settings() {
   const [lastName, setLastName] = useState(user?.lastName || "");
   const [email, setEmail] = useState(user?.email || "");
   const [practiceName, setPracticeName] = useState(user?.practiceName || "");
+
+  useEffect(() => {
+    if (user) {
+      setFirstName(user.firstName || "");
+      setLastName(user.lastName || "");
+      setEmail(user.email || "");
+      setPracticeName(user.practiceName || "");
+    }
+  }, [user]);
 
   const [emailNotifications, setEmailNotifications] = useState(true);
   const [authAlerts, setAuthAlerts] = useState(true);
@@ -41,11 +53,29 @@ export default function Settings() {
   const [autoSubmit, setAutoSubmit] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
 
+  const profileMutation = useMutation({
+    mutationFn: async (data: { firstName: string; lastName: string; email: string; practiceName: string }) => {
+      const res = await apiRequest("PATCH", "/api/user", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/user"] });
+      toast({
+        title: "Profile updated",
+        description: "Your profile information has been saved.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to save",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSaveProfile = () => {
-    toast({
-      title: "Profile updated",
-      description: "Your profile information has been saved.",
-    });
+    profileMutation.mutate({ firstName, lastName, email, practiceName });
   };
 
   const handleSaveNotifications = () => {
@@ -119,9 +149,9 @@ export default function Settings() {
                 data-testid="input-practice-name"
               />
             </div>
-            <Button onClick={handleSaveProfile} data-testid="button-save-profile">
-              <Save className="w-4 h-4 mr-2" />
-              Save Profile
+            <Button onClick={handleSaveProfile} disabled={profileMutation.isPending} data-testid="button-save-profile">
+              {profileMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
+              {profileMutation.isPending ? "Saving..." : "Save Profile"}
             </Button>
           </CardContent>
         </Card>

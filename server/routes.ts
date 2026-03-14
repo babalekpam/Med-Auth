@@ -210,6 +210,42 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     res.json({ ...safe, practice: await storage.getPractice(user.practiceId) });
   });
 
+  // Update user profile
+  app.patch("/api/user", requireAuth, async (req, res) => {
+    try {
+      const user = await storage.getUser(req.session.userId!);
+      if (!user) return res.status(401).json({ message: "Not found" });
+      const { firstName, lastName, email, practiceName } = req.body;
+      const updates: Record<string, any> = {};
+      if (typeof firstName === "string" && firstName.trim()) updates.firstName = firstName.trim();
+      if (typeof lastName === "string" && lastName.trim()) updates.lastName = lastName.trim();
+      if (typeof email === "string" && email.trim()) {
+        const newEmail = email.trim().toLowerCase();
+        if (newEmail !== user.email) {
+          const existing = await storage.getUserByEmail(newEmail);
+          if (existing && existing.id !== user.id) return res.status(409).json({ message: "Email already in use" });
+          updates.email = newEmail;
+        }
+      }
+      if (Object.keys(updates).length > 0) {
+        if (updates.firstName || updates.lastName) {
+          updates.practiceName = practiceName?.trim() || user.practiceName;
+        }
+        await storage.updateUser(user.id, updates);
+      }
+      if (typeof practiceName === "string" && practiceName.trim() && practiceName.trim() !== user.practiceName) {
+        await storage.updatePracticeSettings(user.practiceId, { name: practiceName.trim() });
+        if (!updates.practiceName) {
+          await storage.updateUser(user.id, { practiceName: practiceName.trim() });
+        }
+      }
+      const updated = await storage.getUser(user.id);
+      if (!updated) return res.status(500).json({ message: "Update failed" });
+      const { password: _, ...safe } = updated;
+      res.json({ ...safe, practice: await storage.getPractice(updated.practiceId) });
+    } catch (e: any) { res.status(500).json({ message: e.message }); }
+  });
+
   // Authorizations — [TENANT] scoped to practiceId
   app.get("/api/authorizations", requireAuth, async (req, res) => {
     try {
