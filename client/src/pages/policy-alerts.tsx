@@ -18,7 +18,11 @@ import {
   Filter,
   FileText,
   RefreshCw,
-  ArrowRight,
+  ChevronDown,
+  ChevronUp,
+  CheckSquare,
+  Tag,
+  BookOpen,
 } from "lucide-react";
 import { PAYER_LIST } from "@/lib/constants";
 
@@ -35,6 +39,9 @@ interface PolicyAlert {
   effectiveDate: string;
   publishedDate: string;
   impactArea: string;
+  actionItems: string[];
+  affectedCodes?: string[];
+  source?: string;
 }
 
 const SEVERITY_STYLES: Record<Severity, { bg: string; text: string; dot: string; label: string }> = {
@@ -75,6 +82,14 @@ const POLICY_ALERTS: PolicyAlert[] = [
     effectiveDate: "2026-04-01",
     publishedDate: "2026-03-10",
     impactArea: "All Specialties",
+    actionItems: [
+      "Register for UHC's updated provider portal before April 1",
+      "Ensure clinical data is submitted in structured format (not free-text only)",
+      "Prepare for potential peer-to-peer reviews on high-cost cases",
+      "Review current pending authorizations over $10,000 for completeness",
+    ],
+    affectedCodes: ["22551", "22612", "27447", "27130", "63047", "33361"],
+    source: "UHC Provider Bulletin 2026-Q1-047",
   },
   {
     id: 2,
@@ -86,6 +101,13 @@ const POLICY_ALERTS: PolicyAlert[] = [
     effectiveDate: "2026-04-15",
     publishedDate: "2026-03-08",
     impactArea: "Pharmacy / All Specialties",
+    actionItems: [
+      "Verify your EHR system supports NCPDP SCRIPT ePA transactions",
+      "Contact your EHR vendor if ePA module is not yet activated",
+      "Notify pharmacy staff that fax/phone submissions end April 15",
+      "Test ePA workflow with a sample submission before the deadline",
+    ],
+    source: "Aetna Provider Update 2026-03-08",
   },
   {
     id: 3,
@@ -97,6 +119,13 @@ const POLICY_ALERTS: PolicyAlert[] = [
     effectiveDate: "2026-03-01",
     publishedDate: "2026-02-20",
     impactArea: "Radiology / Gastroenterology",
+    actionItems: [
+      "Update scheduling workflows to skip PA for preventive imaging",
+      "Ensure orders reference USPSTF guidelines to qualify for exemption",
+      "Note: repeat or diagnostic imaging still requires PA",
+    ],
+    affectedCodes: ["77067", "71271", "45378"],
+    source: "BCBS National Policy Update 2026-02",
   },
   {
     id: 4,
@@ -108,6 +137,14 @@ const POLICY_ALERTS: PolicyAlert[] = [
     effectiveDate: "2026-05-01",
     publishedDate: "2026-03-12",
     impactArea: "Orthopedic Surgery",
+    actionItems: [
+      "Update PA submission templates to include KOOS/HOOS functional scores",
+      "Review patients with BMI 40-45 who were previously ineligible",
+      "Adjust conservative treatment documentation to 3-month minimum",
+      "Brief orthopedic surgeons on the updated criteria",
+    ],
+    affectedCodes: ["27447", "27130"],
+    source: "Cigna Clinical Policy Bulletin 2026-ORTHO-03",
   },
   {
     id: 5,
@@ -119,6 +156,14 @@ const POLICY_ALERTS: PolicyAlert[] = [
     effectiveDate: "2026-04-01",
     publishedDate: "2026-03-01",
     impactArea: "Orthopedic / Cardiology / Spine",
+    actionItems: [
+      "Set up PA submission workflow for outpatient TKA cases",
+      "Register for CMS expedited review portal for urgent requests",
+      "Train staff on new 24-hour expedited review process",
+      "Review scheduled outpatient procedures that now require PA",
+    ],
+    affectedCodes: ["27447", "22551", "22612", "33249", "33264"],
+    source: "CMS Final Rule CMS-2026-0042-F",
   },
   {
     id: 6,
@@ -130,6 +175,13 @@ const POLICY_ALERTS: PolicyAlert[] = [
     effectiveDate: "2026-04-01",
     publishedDate: "2026-03-05",
     impactArea: "Billing / All Specialties",
+    actionItems: [
+      "Download the 2026 Q2 code crosswalk document from Humana's provider portal",
+      "Update billing system code tables before April 1",
+      "Verify E/M add-on codes in your charge master",
+      "Test claim submissions with updated codes in sandbox environment",
+    ],
+    source: "Humana Provider Bulletin HUM-2026-CPT-Q2",
   },
   {
     id: 7,
@@ -141,6 +193,12 @@ const POLICY_ALERTS: PolicyAlert[] = [
     effectiveDate: "2026-03-15",
     publishedDate: "2026-03-11",
     impactArea: "All Specialties",
+    actionItems: [
+      "Check your Gold Card enrollment status on Anthem's provider portal",
+      "Review your trailing 12-month approval rate in MedAuth analytics",
+      "If below 85%, review documentation practices to improve approval rates",
+    ],
+    source: "Anthem Gold Card Program Report Q1-2026",
   },
   {
     id: 8,
@@ -152,6 +210,13 @@ const POLICY_ALERTS: PolicyAlert[] = [
     effectiveDate: "2026-03-01",
     publishedDate: "2026-02-15",
     impactArea: "Behavioral Health / Psychiatry",
+    actionItems: [
+      "Update scheduling to remove PA requirement for initial behavioral health evals",
+      "Track session count — PA still required after 12 psychotherapy sessions",
+      "IOP and higher levels of care still need prior authorization",
+    ],
+    affectedCodes: ["90791", "90792", "90834", "90837"],
+    source: "UHC Behavioral Health Policy Update 2026-BH-01",
   },
   {
     id: 9,
@@ -163,6 +228,13 @@ const POLICY_ALERTS: PolicyAlert[] = [
     effectiveDate: "2026-01-01",
     publishedDate: "2026-02-28",
     impactArea: "Telehealth / Primary Care",
+    actionItems: [
+      "Continue offering audio-only telehealth to Medicaid patients",
+      "Consider adding remote patient monitoring for chronic disease patients",
+      "No PA needed for RPM codes 99457-99458 — update intake workflows",
+    ],
+    affectedCodes: ["99441", "99442", "99443", "99457", "99458"],
+    source: "State Medicaid Telehealth Extension Notice 2026",
   },
   {
     id: 10,
@@ -174,6 +246,13 @@ const POLICY_ALERTS: PolicyAlert[] = [
     effectiveDate: "2026-03-15",
     publishedDate: "2026-03-13",
     impactArea: "Endocrinology / Primary Care",
+    actionItems: [
+      "Immediately update PA templates to include BMI history (6+ months)",
+      "Collect and document lifestyle modification program evidence",
+      "Include A1C results for all diabetic patients on GLP-1s",
+      "Review all pending GLP-1 PAs — resubmit with complete documentation",
+    ],
+    source: "Cigna Urgent Provider Notice 2026-03-13",
   },
   {
     id: 11,
@@ -185,6 +264,13 @@ const POLICY_ALERTS: PolicyAlert[] = [
     effectiveDate: "2026-04-01",
     publishedDate: "2026-03-07",
     impactArea: "Oncology / Pharmacy",
+    actionItems: [
+      "Review current oncology patients on brand-name biologics",
+      "Identify patients eligible for biosimilar transition after current cycle",
+      "Prepare clinical rationale documentation for exception requests",
+      "Update treatment protocols to default to biosimilar options",
+    ],
+    source: "Kaiser Permanente Oncology Formulary Update Q2-2026",
   },
   {
     id: 12,
@@ -196,6 +282,13 @@ const POLICY_ALERTS: PolicyAlert[] = [
     effectiveDate: "2026-03-01",
     publishedDate: "2026-02-25",
     impactArea: "All Specialties",
+    actionItems: [
+      "Register on the new Tricare portal and link your NPI immediately",
+      "Complete portal training before legacy system shutdown on April 30",
+      "Test a referral submission on the new portal",
+      "Update staff SOPs with new portal login and workflow",
+    ],
+    source: "Tricare Provider Migration Guide 2026",
   },
 ];
 
@@ -214,6 +307,16 @@ export default function PolicyAlerts() {
   const [payerFilter, setPayerFilter] = useState<string>("all");
   const [severityFilter, setSeverityFilter] = useState<string>("all");
   const [typeFilter, setTypeFilter] = useState<string>("all");
+  const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set());
+
+  const toggleExpand = (id: number) => {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   const filteredAlerts = useMemo(() => {
     return POLICY_ALERTS.filter((alert) => {
@@ -348,6 +451,7 @@ export default function PolicyAlerts() {
         ) : (
           filteredAlerts.map((alert) => {
             const sev = SEVERITY_STYLES[alert.severity];
+            const isExpanded = expandedIds.has(alert.id);
             return (
               <Card key={alert.id} data-testid={`alert-card-${alert.id}`}>
                 <CardContent className="p-5">
@@ -384,14 +488,63 @@ export default function PolicyAlerts() {
                       <p className="text-sm text-muted-foreground leading-relaxed" data-testid={`text-alert-description-${alert.id}`}>
                         {alert.description}
                       </p>
+
+                      {isExpanded && (
+                        <div className="mt-3 space-y-4 border-t pt-4" data-testid={`alert-details-${alert.id}`}>
+                          <div>
+                            <div className="flex items-center gap-2 mb-2">
+                              <CheckSquare className="w-3.5 h-3.5 text-primary" />
+                              <h4 className="text-xs font-semibold uppercase tracking-wider text-primary">Action Items</h4>
+                            </div>
+                            <ul className="space-y-1.5">
+                              {alert.actionItems.map((item, idx) => (
+                                <li key={idx} className="flex items-start gap-2 text-sm text-foreground">
+                                  <span className="w-5 h-5 rounded-md bg-primary/10 flex items-center justify-center flex-shrink-0 mt-0.5 text-[10px] font-bold text-primary">{idx + 1}</span>
+                                  <span>{item}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+
+                          {alert.affectedCodes && alert.affectedCodes.length > 0 && (
+                            <div>
+                              <div className="flex items-center gap-2 mb-2">
+                                <Tag className="w-3.5 h-3.5 text-muted-foreground" />
+                                <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Affected CPT Codes</h4>
+                              </div>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                {alert.affectedCodes.map((code) => (
+                                  <Badge key={code} variant="outline" className="font-mono text-xs">{code}</Badge>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="flex items-center justify-between gap-4 flex-wrap text-xs text-muted-foreground pt-2 border-t">
+                            <div className="flex items-center gap-4 flex-wrap">
+                              {alert.source && (
+                                <div className="flex items-center gap-1">
+                                  <BookOpen className="w-3 h-3" />
+                                  <span>{alert.source}</span>
+                                </div>
+                              )}
+                              <div className="flex items-center gap-1">
+                                <Calendar className="w-3 h-3" />
+                                <span>Published {new Date(alert.publishedDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
                       <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
                         <div className="flex items-center gap-1 text-xs text-muted-foreground">
                           <FileText className="w-3 h-3" />
                           <span>{alert.impactArea}</span>
                         </div>
-                        <Button variant="ghost" size="sm" data-testid={`button-view-details-${alert.id}`}>
-                          View Details
-                          <ArrowRight className="w-3 h-3 ml-1" />
+                        <Button variant="ghost" size="sm" onClick={() => toggleExpand(alert.id)} data-testid={`button-view-details-${alert.id}`}>
+                          {isExpanded ? "Hide Details" : "View Details"}
+                          {isExpanded ? <ChevronUp className="w-3 h-3 ml-1" /> : <ChevronDown className="w-3 h-3 ml-1" />}
                         </Button>
                       </div>
                     </div>
