@@ -61,12 +61,15 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     const candidates = [
       path.resolve(cwd, "client", "public", "og-image.png"),
       path.resolve(cwd, "dist", "public", "og-image.png"),
+      path.resolve(cwd, "public", "og-image.png"),
     ];
     for (const p of candidates) {
       if (fs.existsSync(p)) {
+        res.set("Cache-Control", "public, max-age=86400");
         return res.type("image/png").sendFile(p);
       }
     }
+    console.log("og-image.png not found. Searched:", candidates.join(", "));
     res.status(404).send("Not found");
   });
 
