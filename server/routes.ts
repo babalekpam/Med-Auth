@@ -64,7 +64,22 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   });
 
   app.get("/robots.txt", (_req, res) => {
-    res.type("text/plain").send(`User-agent: *
+    res.type("text/plain").send(`User-agent: facebookexternalhit
+Allow: /
+
+User-agent: Twitterbot
+Allow: /
+
+User-agent: LinkedInBot
+Allow: /
+
+User-agent: WhatsApp
+Allow: /
+
+User-agent: Slackbot
+Allow: /
+
+User-agent: *
 Allow: /
 Disallow: /submit
 Disallow: /history
