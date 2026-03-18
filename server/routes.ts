@@ -56,34 +56,37 @@ declare module "express-session" {
 }
 
 export async function registerRoutes(httpServer: Server, app: Express): Promise<Server> {
-  app.get("/og-image.png", (req, res) => {
-    const candidates: string[] = [];
+  {
+    let ogImageBuffer: Buffer | null = null;
     const cwd = process.cwd();
-    
-    candidates.push(path.resolve(cwd, "client", "public", "og-image.png"));
-    candidates.push(path.resolve(cwd, "dist", "public", "og-image.png"));
-    
+    const searchPaths = [
+      path.resolve(cwd, "client", "public", "og-image.png"),
+      path.resolve(cwd, "dist", "public", "og-image.png"),
+    ];
     try {
       const dir = path.dirname(new URL(import.meta.url).pathname);
-      candidates.push(path.resolve(dir, "public", "og-image.png"));
-      candidates.push(path.resolve(dir, "..", "client", "public", "og-image.png"));
-      candidates.push(path.resolve(dir, "..", "dist", "public", "og-image.png"));
+      searchPaths.push(path.resolve(dir, "public", "og-image.png"));
     } catch {}
-    
-    if (typeof __dirname !== "undefined") {
-      candidates.push(path.resolve(__dirname, "public", "og-image.png"));
-      candidates.push(path.resolve(__dirname, "..", "client", "public", "og-image.png"));
-    }
-
-    for (const p of candidates) {
+    for (const p of searchPaths) {
       if (fs.existsSync(p)) {
-        res.set("Cache-Control", "public, max-age=86400");
-        return res.type("image/png").sendFile(p);
+        ogImageBuffer = fs.readFileSync(p);
+        console.log("og-image.png loaded from:", p, `(${ogImageBuffer.length} bytes)`);
+        break;
       }
     }
-    console.log("og-image.png NOT FOUND. cwd=" + cwd + ", candidates=" + JSON.stringify(candidates));
-    res.status(404).send("Not found");
-  });
+    if (!ogImageBuffer) {
+      console.log("og-image.png not found at startup. Searched:", searchPaths);
+    }
+    app.get("/og-image.png", (_req, res) => {
+      if (ogImageBuffer) {
+        res.set("Cache-Control", "public, max-age=86400");
+        res.set("Content-Type", "image/png");
+        res.set("Content-Length", String(ogImageBuffer.length));
+        return res.send(ogImageBuffer);
+      }
+      res.status(404).send("Not found");
+    });
+  }
 
   app.get("/sitemap.xml", (_req, res) => {
     res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>
