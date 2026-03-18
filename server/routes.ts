@@ -1,5 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
+import path from "path";
+import fs from "fs";
 import { storage } from "./storage";
 import session from "express-session";
 import { scrypt, randomBytes, timingSafeEqual } from "crypto";
@@ -54,6 +56,20 @@ declare module "express-session" {
 }
 
 export async function registerRoutes(httpServer: Server, app: Express): Promise<Server> {
+  app.get("/og-image.png", (_req, res) => {
+    const cwd = process.cwd();
+    const candidates = [
+      path.resolve(cwd, "client", "public", "og-image.png"),
+      path.resolve(cwd, "dist", "public", "og-image.png"),
+    ];
+    for (const p of candidates) {
+      if (fs.existsSync(p)) {
+        return res.type("image/png").sendFile(p);
+      }
+    }
+    res.status(404).send("Not found");
+  });
+
   app.get("/sitemap.xml", (_req, res) => {
     res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
