@@ -56,20 +56,32 @@ declare module "express-session" {
 }
 
 export async function registerRoutes(httpServer: Server, app: Express): Promise<Server> {
-  app.get("/og-image.png", (_req, res) => {
+  app.get("/og-image.png", (req, res) => {
+    const candidates: string[] = [];
     const cwd = process.cwd();
-    const candidates = [
-      path.resolve(cwd, "client", "public", "og-image.png"),
-      path.resolve(cwd, "dist", "public", "og-image.png"),
-      path.resolve(cwd, "public", "og-image.png"),
-    ];
+    
+    candidates.push(path.resolve(cwd, "client", "public", "og-image.png"));
+    candidates.push(path.resolve(cwd, "dist", "public", "og-image.png"));
+    
+    try {
+      const dir = path.dirname(new URL(import.meta.url).pathname);
+      candidates.push(path.resolve(dir, "public", "og-image.png"));
+      candidates.push(path.resolve(dir, "..", "client", "public", "og-image.png"));
+      candidates.push(path.resolve(dir, "..", "dist", "public", "og-image.png"));
+    } catch {}
+    
+    if (typeof __dirname !== "undefined") {
+      candidates.push(path.resolve(__dirname, "public", "og-image.png"));
+      candidates.push(path.resolve(__dirname, "..", "client", "public", "og-image.png"));
+    }
+
     for (const p of candidates) {
       if (fs.existsSync(p)) {
         res.set("Cache-Control", "public, max-age=86400");
         return res.type("image/png").sendFile(p);
       }
     }
-    console.log("og-image.png not found. Searched:", candidates.join(", "));
+    console.log("og-image.png NOT FOUND. cwd=" + cwd + ", candidates=" + JSON.stringify(candidates));
     res.status(404).send("Not found");
   });
 
